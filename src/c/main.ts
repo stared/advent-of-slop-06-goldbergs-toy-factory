@@ -19,6 +19,7 @@ import './more6';
 import './more7';
 import './more8';
 import './holiday';
+import './more9';
 import './rewards';
 import { keyTyped } from './secrets';
 

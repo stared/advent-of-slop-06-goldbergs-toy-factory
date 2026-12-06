@@ -69,11 +69,19 @@ add({
   id: 'panik', icon: '😱', x: 2762, y: 322, w: 86, h: 96,
   draw(c, m, a) {
     const stopped = !running();
-    const rows: [string, string, string][] = [['the line runs', 'KALM', '😌'], [stopped ? 'the line stopped' : `${S.dead} went to the basement`, stopped || S.dead > S.shipped ? 'PANIK' : 'KALM', stopped || S.dead > S.shipped ? '😱' : '😌'], [m.n > 0 && a < 4 ? 'you clicked me' : 'someone is watching', 'PANIK', '😱']];
+    const bad = stopped || S.dead > S.shipped;
+    // three panels: panik, kalm, panik. A smooth bald head; in panik the hands grip it
+    const rows: [string, boolean][] = [[m.n > 0 && a < 4 ? 'you clicked me' : 'a meme went to QC', true], [bad ? 'it was only a test' : 'it passed', false], [stopped ? 'the line stopped' : bad ? `${S.dead} are in the basement` : 'it is a repost', true]];
+    R(c, 2764, 324, 82, 93, '#12101c');
     rows.forEach((r, i) => {
-      const y = 324 + i * 31;
-      R(c, 2764, y, 82, 29, i % 2 ? '#31465e' : '#1d2f44'); em(c, r[2], 2828, y + 15, 18 + (r[1] === 'PANIK' ? wob(40, 1) : 0));
-      txt(c, r[0], 2768, y + 9, 4.3, '#c9d6e6', COMIC, 'left'); txt(c, r[1], 2768, y + 20, 8, '#fff', IMPACT, 'left');
+      const y = 325 + i * 31; const p = r[1]; const j = p ? Math.round(Math.sin(T.now * 40 + i)) * 0.8 : 0;
+      R(c, 2765, y, 39, 29, '#f4f1ea'); R(c, 2806, y, 39, 29, '#f4f1ea');
+      txt(c, r[0], 2784.5, y + 14, Math.min(4.2, 70 / r[0].length), '#12101c', COMIC);
+      const hx = 2820 + j;
+      R(c, hx - 6, y + 3, 12, 15, '#c9b79c'); R(c, hx - 4, y + 18, 8, 6, '#c9b79c'); R(c, hx + 5, y + 10, 2, 3, '#b3a184');
+      R(c, hx - 2, y + 9, 2, 2, '#3a6ea5'); R(c, hx + 2, y + 9, 2, 2, '#3a6ea5'); R(c, hx - 1, y + 14, 4, 1, '#7a6a55');
+      if (p) { R(c, hx - 9, y + 5, 4, 8, '#f1b7a0'); R(c, hx + 5, y + 5, 4, 8, '#f1b7a0'); }
+      txt(c, p ? 'PANIK' : 'KALM', 2836, y + 24, 5, '#12101c', IMPACT);
     });
   },
   click() { sfx.scream(); },

@@ -360,7 +360,7 @@ add({
     R(c, 4872, 1178, 58, 4, '#6b4a2e'); R(c, 4876, 1182, 3, 14, '#6b4a2e'); R(c, 4924, 1182, 3, 14, '#6b4a2e');
     // a skeleton slumped on a bench, hands on the seat: it has waited a long time
     R(c, 4872, 1160, 58, 3, '#6b4a2e'); R(c, 4872, 1168, 58, 3, '#6b4a2e');
-    person(c, 4898, 1198, { s: 0.78, sit: true, body: 1, shirt: '#3a3b48', pants: '#e9e4d4', skin: '#e9e4d4', bald: true, mouth: 'grin', la: a < 1 ? 2.4 : 0.5, ra: 0.5, lean: -0.06 });
+    person(c, 4898, 1198, { s: 0.78, sit: true, body: 1, shirt: '#3a3b48', pants: '#e9e4d4', skin: '#e9e4d4', bald: true, mouth: 'grin', la: a < 1 ? 2.4 : 0.4, ra: 0.4 });
     for (let i = 0; i < 4; i++) R(c, 4893.5, 1198 - 41 * 0.78 + i * 3.6, 9, 1.6, '#e9e4d4');
     R(c, 4893.6, 1198 - 54.6 * 0.78, 3.6, 3.8, '#12101c'); R(c, 4899, 1198 - 54.6 * 0.78, 3.6, 3.8, '#12101c'); R(c, 4897.2, 1198 - 50 * 0.78, 1.6, 1.8, '#12101c');
     if (a < 3.5) bubble(c, 'OP will surely deliver', 4900, 1140, 7);

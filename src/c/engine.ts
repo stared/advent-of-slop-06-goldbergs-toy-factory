@@ -290,7 +290,7 @@ export function guy(c: C2D, x: number, y: number, o: GuyO = {}) {
     R(c, -5, -41, 10, 11, skin);
     R(c, -5, -42, 10, 4, o.hair ?? '#3a2a1a');
     R(c, -5, -39, 3, o.long ? 9 : 4, o.hair ?? '#3a2a1a');
-    R(c, 2, -37, 2, 2, '#111');
+    R(c, 2.5, -37, 1.6, 2, '#111'); R(c, -1, -37, 1.6, 2, '#111'); R(c, 0, -33.4, 3.4, 1, '#7a2e2e');
   }
   if (o.hat) em(c, o.hat, 0, -46, 12);
   arm(5, wild ? 2.4 + Math.cos(T.now * 9 + ph) * 0.7 : o.ra ?? wk * 0.1);

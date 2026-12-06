@@ -412,10 +412,8 @@ export function drawBelts(c: C2D) {
  * The chain reaction inside: every picture on the line has a marble rolling on the rail under it. At each stop the marble
  * knocks a row of dominoes, the last domino throws a lever, and the lever swings the thing that does the work.
  */
-const STOPS: [number, number, keyof typeof ev, string, number][] = [
-  [760, BY1, 'photo', '🔔', 1], [1500, BY1, 'press', '🥾', 1], [2100, BY1, 'fry', '🕯️', 1], [3830, BY1, 'brain', '🔨', 1], [3900, BY2, 'jpeg', '🎁', -1],
-  [1500, BY3, 'qc', '🔔', 1], [3310, BY3, 'wrap', '🎀', 1],
-];
+const pulse = (t: number, a: number, b: number) => (t < a || t > b ? 0 : Math.sin(((t - a) / (b - a)) * Math.PI));
+const since = (k: 'photo' | 'press' | 'fry' | 'brain' | 'jpeg' | 'repost' | 'qc' | 'wrap' | 'ship') => T.now - ev[k];
 function chain(c: C2D) {
   // the rails
   for (const [x0, x1, y] of [[200, 4120, BY1], [720, 4120, BY2], [720, 3760, BY3]] as const) {
@@ -423,34 +421,98 @@ function chain(c: C2D) {
     R(c, x0, y + 31, x1 - x0, 1.5, '#c9a227');
     for (let x = x0 + 60; x < x1; x += 120) R(c, x - 0.5, y + 9, 1, 22, '#8a6f1c');
   }
-  // one marble under every item
+  // one marble under every item: it is what carries the reaction from one stop to the next
   for (const it of items) {
     if (it.y !== BY1 && it.y !== BY2 && it.y !== BY3) continue;
     if (!visible(it.x - 6, it.y + 20, 12, 14)) continue;
     R(c, it.x - 3, it.y + 26, 6, 5, '#e63946'); R(c, it.x - 2, it.y + 25, 4, 7, '#e63946'); R(c, it.x - 1.5, it.y + 26.5, 1.5, 1.5, '#ffd6d6');
   }
-  for (const [x, y, key, icon, dir] of STOPS) {
-    if (!visible(x - 70, y - 80, 140, 120)) continue;
-    const t = T.now - (ev[key] as number);
-    // four dominoes before the stop fall one after another, then stand up again
-    for (let i = 0; i < 4; i++) {
-      const k = t < 0 ? 0 : t < 2.2 ? Math.min(1, Math.max(0, (t - i * 0.07) / 0.12)) : Math.max(0, 1 - (t - 2.2 - (3 - i) * 0.1) / 0.3);
-      c.save(); c.translate(x - dir * (40 - i * 8), y + 31); c.rotate(dir * k * 1.15);
-      R(c, -1.5, -11, 3, 11, i % 2 ? '#f4f1ea' : '#2a9d8f'); R(c, -0.5, -8, 1, 1, '#12101c'); R(c, -0.5, -5, 1, 1, '#12101c');
-      c.restore();
-    }
-    // the lever under the belt and the arm it swings above the belt
-    const sw = t >= 0.3 && t < 1.2 ? Math.sin(((t - 0.3) / 0.9) * Math.PI) : 0;
-    c.save(); c.translate(x - dir * 6, y + 31); c.rotate(-dir * (0.5 - sw * 1.0)); R(c, -1, -14, 2, 14, '#8d99ae'); R(c, -2.5, -17, 5, 4, '#e63946'); c.restore();
-    R(c, x + dir * 52, y - 66, 2, 66, '#6b4a2e'); R(c, x + dir * 30, y - 66, 24, 2, '#6b4a2e');
-    c.save(); c.translate(x + dir * 31, y - 64); c.rotate(dir * (0.25 - sw * 1.1));
-    R(c, -0.5, 0, 1, 20, '#c9c4d6'); em(c, icon, 0, 26, 13);
+  let t: number; let k: number;
+  // 2 PICTURE: the marble treads on the tail of a long cat, the cat stretches all the way up and its paw presses the shutter
+  if (visible(700, BY1 - 100, 120, 140)) {
+    t = since('photo'); k = Math.min(1, pulse(t, 0, 1.6) * 1.6);
+    const x = 728; const top = BY1 + 20 - k * 92;
+    R(c, x - 14, BY1 + 27, 14, 3, '#f4f1ea'); // the tail on the rail
+    R(c, x, top, 9, BY1 + 31 - top, '#f4f1ea'); R(c, x, top, 2, BY1 + 31 - top, '#d9d4c7');
+    R(c, x - 1, top - 8, 11, 9, '#f4f1ea'); R(c, x - 1, top - 11, 3, 3, '#f4f1ea'); R(c, x + 7, top - 11, 3, 3, '#f4f1ea');
+    R(c, x + 1.5, top - 5, 2, 2, '#12101c'); R(c, x + 6, top - 5, 2, 2, '#12101c'); R(c, x + 3.5, top - 2.5, 2, 1.2, '#e5989b');
+    R(c, x + 9, top + 3, 8, 3, '#f4f1ea'); // the paw
+    R(c, x + 14, BY1 - 78, 14, 10, '#2c2d38'); R(c, x + 18, BY1 - 81, 5, 3, '#e63946'); R(c, x + 24, BY1 - 76, 5, 6, '#7df9ff'); R(c, x + 20, BY1 - 68, 2, 68, '#3a3b48');
+    if (t > 0.45 && t < 0.7) { c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.moveTo(x + 29, BY1 - 73); c.lineTo(x + 70, BY1 - 44); c.lineTo(x + 70, BY1 - 4); c.fill(); }
+  }
+  // 3 CAPTION: a Saint Nicholas boot swings on its lace and kicks the block of type, which slams down on the picture
+  if (visible(1440, BY1 - 100, 130, 140)) {
+    t = since('press'); k = pulse(t, 0, 0.5);
+    R(c, 1452, BY1 - 92, 2, 92, '#6b4a2e'); R(c, 1452, BY1 - 92, 22, 2, '#6b4a2e');
+    c.save(); c.translate(1472, BY1 - 90); c.rotate(-0.9 + k * 1.5); R(c, -0.5, 0, 1, 22, '#c9c4d6'); em(c, '🥾', 0, 28, 12); c.restore();
+    const drop = pulse(t, 0.25, 0.8);
+    R(c, 1499, BY1 - 96, 2, 22 + drop * 16, '#8d99ae'); R(c, 1484, BY1 - 74 + drop * 16, 32, 9, '#12101c'); R(c, 1487, BY1 - 72 + drop * 16, 26, 2, '#f4f1ea'); R(c, 1487, BY1 - 68.5 + drop * 16, 18, 1.5, '#f4f1ea');
+  }
+  // 4 DEEP FRY: the flare of the fryer pops a cork, the cork rings the bell on the far side
+  if (visible(2060, BY1 - 110, 130, 150)) {
+    t = since('fry');
+    R(c, 2132, BY1 - 52, 8, 22, '#1f7a4d'); R(c, 2134, BY1 - 60, 4, 8, '#1f7a4d'); R(c, 2128, BY1 - 30, 16, 2, '#6b4a2e'); R(c, 2135, BY1 - 28, 2, 28, '#6b4a2e');
+    for (let i = 0; i < 4; i++) { const f = pulse(t, i * 0.04, 0.5 + i * 0.04) * (14 + i * 3); R(c, 2108 + i * 5, BY1 - 44 - f, 4, f, i % 2 ? '#ffd23f' : '#ff9f1c'); }
+    const q = t < 0.3 || t > 1.5 ? 0 : (t - 0.3) / 0.5;
+    if (q > 0 && q < 1) R(c, 2134 + q * 26, BY1 - 64 - Math.sin(q * 3.14) * 30 - q * 22, 4, 5, '#d4a373'); else if (q === 0) R(c, 2134, BY1 - 64, 4, 5, '#d4a373');
+    R(c, 2168, BY1 - 100, 2, 100, '#6b4a2e'); R(c, 2154, BY1 - 100, 16, 2, '#6b4a2e');
+    em(c, '🔔', 2158, BY1 - 88, 11, pulse(t, 0.8, 1.6) * Math.sin(t * 30) * 0.5);
+  }
+  // 5 OVERTHINK: the chart arrow climbs, pushes the lever up, and the lever switches the bulb on
+  if (visible(3740, BY1 - 110, 130, 150)) {
+    t = since('brain'); k = Math.min(1, pulse(t, 0, 2) * 2);
+    c.strokeStyle = '#ff9f1c'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(3756, BY1 - 8);
+    const pts = [[8, -8], [14, -4], [24, -20], [30, -14], [42, -34]] as const;
+    const nn = Math.ceil(k * pts.length);
+    for (let i = 0; i < nn; i++) { const p = pts[i]; if (p) c.lineTo(3756 + p[0], BY1 - 8 + p[1] * (i === nn - 1 ? k * pts.length - i : 1)); }
+    c.stroke();
+    if (k > 0.95) { R(c, 3794, BY1 - 48, 8, 3, '#ff9f1c'); R(c, 3799, BY1 - 51, 3, 9, '#ff9f1c'); }
+    c.save(); c.translate(3806, BY1 - 56); c.rotate(0.5 - (k > 0.9 ? 1 : 0)); R(c, -1, -1, 18, 2, '#8d99ae'); R(c, 15, -3, 5, 6, '#e63946'); c.restore(); R(c, 3805, BY1 - 56, 2, 56, '#3a3b48');
+    R(c, 3822, BY1 - 84, 8, 4, '#8d99ae'); R(c, 3820, BY1 - 96, 12, 12, k > 0.9 ? '#ffe066' : '#5a5c6e'); if (k > 0.9) { R(c, 3824, BY1 - 104, 4, 5, '#ffe066'); R(c, 3812, BY1 - 92, 5, 3, '#ffe066'); R(c, 3835, BY1 - 92, 5, 3, '#ffe066'); }
+  }
+  // 6 JPEG: a wrapped gift on a rope drops as a weight and squashes the picture into blocks
+  if (visible(3850, BY2 - 110, 130, 150)) {
+    t = since('jpeg'); k = pulse(t, 0, 0.5);
+    R(c, 3899, BY2 - 110, 2, 30 + k * 34, '#c9c4d6'); R(c, 3888, BY2 - 80 + k * 34, 24, 18, '#c1121f'); R(c, 3898, BY2 - 80 + k * 34, 4, 18, '#ffd23f'); R(c, 3888, BY2 - 73 + k * 34, 24, 4, '#ffd23f');
+    if (t > 0.2 && t < 0.9) for (let i = 0; i < 6; i++) { const d = (t - 0.2) * 60; R(c, 3900 + Math.cos(i * 1.05) * d, BY2 - 24 - Math.abs(Math.sin(i * 1.05)) * d * 0.6, 4, 4, ['#ff5fa2', '#7df9ff', '#ffd23f'][i % 3] ?? '#fff'); }
+  }
+  // REPOST: every repost gives the treadwheel a shove, and the parrot in it says the same thing again
+  if (visible(2940, BY2 - 250, 130, 130)) {
+    t = since('repost'); const ang = t < 3 ? (1 - Math.pow(1 - Math.min(1, t / 3), 3)) * 9 : 0;
+    const cx = 3000; const cy = BY2 - 200;
+    c.save(); c.translate(cx, cy); c.rotate(ang);
+    for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); R(c, -2, 13, 4, 5, '#8d99ae'); R(c, -0.5, 0, 1, 14, '#5a5c6e'); }
+    c.restore(); R(c, cx - 1, cy, 2, 70, '#3a3b48');
+    em(c, '🦜', cx, cy + 3, 10, 0, t < 3 && Math.sin(t * 12) > 0);
+  }
+  // 7 QC: two arms. The one with the flat palm flicks a bad meme down the chute, the pointing one waves a good one through
+  if (visible(1440, BY3 - 100, 140, 140)) {
+    t = since('qc'); k = pulse(t, 0, 0.6);
+    R(c, 1466, BY3 - 96, 4, 96, '#3a3b48');
+    c.save(); c.translate(1470, BY3 - 78); c.rotate(ev.qcOk ? 0 : k * 0.9); R(c, 0, -3, 20, 6, '#e76f51'); R(c, 20, -8, 4, 16, '#a0673a'); c.restore();
+    c.save(); c.translate(1470, BY3 - 60); c.rotate(ev.qcOk ? -k * 0.5 : 0); R(c, 0, -3, 20, 6, '#e76f51'); R(c, 20, -3, 6, 6, '#a0673a'); R(c, 26, -2, 7, 3, '#a0673a'); c.restore();
+    R(c, 1458, BY3 - 100, 20, 6, t < 1 ? (ev.qcOk ? '#9dff7a' : '#ff4d4d') : '#5a5c6e');
+  }
+  // 8 GIFT WRAP: the ribbon spool swings down over the box
+  if (visible(3270, BY3 - 100, 100, 140)) {
+    t = since('wrap'); k = pulse(t, 0, 0.8);
+    c.save(); c.translate(3311, BY3 - 86); c.rotate(Math.sin(t * 9) * 0.3 * k); R(c, -0.5, 0, 1, 16 + k * 14, '#c1121f'); em(c, '🎀', 0, 22 + k * 14, 11); c.restore();
+  }
+  // 9 SHIP: the skeleton on the shelf has waited so long that it falls over; its skull lands on the plunger and the hatch opens
+  if (visible(3690, BY3 - 110, 130, 150)) {
+    t = since('ship'); k = Math.min(1, pulse(t, 0, 2.4) * 3);
+    R(c, 3712, BY3 - 62, 30, 3, '#6b4a2e'); R(c, 3712, BY3 - 59, 3, 59, '#6b4a2e');
+    c.save(); c.translate(3736, BY3 - 62); c.rotate(k * 1.45);
+    R(c, -5, -14, 3, 14, '#e9e4d4'); R(c, 0, -14, 3, 14, '#e9e4d4'); R(c, -6, -28, 10, 14, '#3a3b48'); for (let i = 0; i < 3; i++) R(c, -5, -26 + i * 4, 8, 1.5, '#e9e4d4');
+    R(c, -6, -39, 10, 10, '#e9e4d4'); R(c, -4, -36, 2.5, 3, '#12101c'); R(c, 0.5, -36, 2.5, 3, '#12101c'); R(c, -3, -31, 5, 1, '#12101c');
     c.restore();
+    R(c, 3772, BY3 - 60 + k * 8, 8, 3, '#e63946'); R(c, 3775, BY3 - 57 + k * 8, 2, 14 - k * 8, '#8d99ae'); R(c, 3768, BY3 - 43, 16, 5, '#3a3b48');
+    c.save(); c.translate(3784, BY3 - 40); c.rotate(-k * 1.2); R(c, 0, -1.5, 22, 3, '#ffd23f'); c.restore();
   }
 }
 export function drawTags(c: C2D) {
   // one line, numbered start to end: what happens to a concept at each stop
-  const tags: [number, number, string][] = [[200, BY1, 'CONCEPT'], [760, BY1, 'PICTURE'], [1500, BY1, 'CAPTION'], [N.fryer?.x ?? 2100, BY1, 'DEEP FRY'], [N.brain?.x ?? 3700, BY1, 'OVERTHINK'], [N.jpeg?.x ?? 3900, BY2, 'JPEG'], [3000, BY2 - 130, 'REPOST'], [1500, BY3, 'QC'], [3310, BY3, 'GIFT WRAP'], [3760, BY3, 'SHIP']];
+  const tags: [number, number, string][] = [[200, BY1, 'CONCEPT'], [760, BY1, 'PICTURE'], [1400, BY1, 'CAPTION'], [N.fryer?.x ?? 2100, BY1, 'DEEP FRY'], [N.brain?.x ?? 3700, BY1, 'OVERTHINK'], [N.jpeg?.x ?? 3900, BY2, 'JPEG'], [3000, BY2 - 130, 'REPOST'], [1500, BY3, 'QC'], [3310, BY3, 'GIFT WRAP'], [3760, BY3, 'SHIP']];
   tags.forEach(([x, y, label], i) => {
     if (!visible(x - 40, y, 80, 30)) return;
     c.font = `5.5px ${IMPACT}`;
