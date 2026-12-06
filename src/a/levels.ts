@@ -132,6 +132,15 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     line(c, [0, 0.012, 0, 0.03], '#59636b', LW * 1.2);
     line(c, [-Math.min(hw, 0.016), 0.03, Math.min(hw, 0.016), 0.03], '#59636b', LW * 1.4);
     text(c, len + ' cm²', 0, -0.05, 0.02, INK);
+  } else if (type === 'wiper') {
+    // the sliding contact of a wound resistor: a brass shoe under a knob
+    box(c, -0.012, -0.012, 0.024, 0.03, COL.brass, 0.004, LW * 0.7);
+    line(c, [0, 0.018, 0, 0.04], INK, LW * 1.1);
+    disc(c, 0, 0.048, 0.014, COL.navy, LW * 0.7);
+  } else if (type === 'screw') {
+    // a clamp that slides on a rail and is the seat of a spring
+    box(c, -0.02, -0.012, 0.04, 0.024, '#8a949b', 0.004, LW * 0.7);
+    disc(c, 0, 0, 0.007, COL.brass, LW * 0.5);
   } else if (type === 'wedge') {
     // the fulcrum of the lever: a block with a knife edge
     c.beginPath();

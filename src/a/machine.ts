@@ -8,7 +8,7 @@ import * as fx from './fx';
 
 // ---------------- the one machine: a single ball through every stage, left to right ----------------
 /** a stage built between the lift and the lever; it takes the ball at (ox, 1.22) and gives it back at (ox + w, 1.22) */
-export type Placement = [string, string] | [string, number, number, number];
+export type Placement = [string, string] | [string, string, number] | [string, number, number, number]; // into a slot; onto a rail, so far along it; free on the wall
 export interface Mid {
   name: string;
   w: number;
@@ -21,7 +21,7 @@ export interface Mid {
   gate: (h: Body, ox: number) => boolean;
   /** where the ball waits when it restarts here, relative to ox */
   spawn: [number, number];
-  parts: () => Part[];
+  parts: (ox?: number) => Part[];
   slots: (ox: number) => Slot[];
   /** a build that works: part id, then its slot or x, y, angle */
   solve: (ox: number) => Placement[];
@@ -73,7 +73,7 @@ export function stageX(): number[] {
   const L = lay();
   return [0.8, 2.2, 3.9, ...MIDS.map((m, k) => L.ox[k]! + m.at), 4.86 + L.T, 5.6 + L.T, 5.3 + GAP + L.T, 6.16 + GAP + L.T, 6.1 + GAP + G2 + L.T, 6.0 + GAP + G2 + L.T, 6.45 + GAP + G2 + L.T];
 }
-const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', fulc: 'LEVER', penA: 'RESONANCE', penB: 'RESONANCE', penC: 'RESONANCE', bar: 'ELECTRICITY', bulb: 'ELECTRICITY', res: 'ELECTRICITY', p1: 'FIRE', p2: 'FIRE', p3: 'FIRE', sA: 'HEAT', sB: 'HEAT', wA: 'PRESSURE', wB: 'PRESSURE', wC: 'PRESSURE', gA: 'GEARS', gB: 'GEARS', gC: 'GEARS', cA: 'DELAY', cB: 'DELAY', cC: 'DELAY' };
+const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', fulc: 'LEVER', pen: 'RESONANCE', rh: 'ELECTRICITY', p1: 'FIRE', p2: 'FIRE', p3: 'FIRE', sA: 'HEAT', sB: 'HEAT', wA: 'PRESSURE', wD: 'PRESSURE', wB: 'PRESSURE', wC: 'PRESSURE', gA: 'GEARS', gB: 'GEARS', gC: 'GEARS', trim: 'DELAY' };
 /** the stage a part belongs to */
 export function stageOfPart(p: Part): number {
   const own = PART_STAGE[p.id];
@@ -88,23 +88,30 @@ export function gateOfPart(p: Part): number {
 /** one build of the whole machine that boxes the toy (for the tests, and for the first hint) */
 export function solution(): Placement[] {
   const L = lay();
-  return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['res', 's'], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['fulc', 'f2'], ['penB', 'pen'], ['p1', 'h1'], ['p2', 'h2'], ['wB', 'ws'], ['sA', 'b'], ['gB', 'gs'], ['cB', 'cs']];
+  return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['rh', 's', (LIFT.R_OK / LIFT.RH) * LIFT.RAIL], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['fulc', 'f', LEVER.D1[1]! - LEVER.R0], ['pen', 'pen', 0.25 - RES.L0], ['p1', 'h1'], ['p2', 'h2'], ['wB', 'ws'], ['sA', 'b'], ['gB', 'gs'], ['trim', 'rt', DELAY.railOf(DELAY.R)]];
+}
+/** a part that is in the machine from the start, on its rail at a setting that does not work yet */
+function stand(p: Part, slot: string, x: number, y: number): Part {
+  p.slot = slot;
+  p.x = x;
+  p.y = y;
+  return p;
 }
 export function machineParts(): Part[] {
-  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), mkPart('bar', 'bar', 0, 0), mkPart('bulb', 'bulb', 0, 0), mkPart('res', 'res', 0, 0, 0.6), ...MIDS.flatMap((m) => m.parts()), mkPart('fulc', 'wedge', 0, 0), mkPart('penA', 'bob', 0, 0, 0.12), mkPart('penB', 'bob', 0, 0, 0.25), mkPart('penC', 'bob', 0, 0, 0.5), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13), mkPart('wA', 'piston', 0, 0, 1), mkPart('wB', 'piston', 0, 0, 5), mkPart('wC', 'piston', 0, 0, 15), mkPart('gA', 'gears', 0, 0, 1 / 3), mkPart('gB', 'gears', 0, 0, 1), mkPart('gC', 'gears', 0, 0, 3), mkPart('cA', 'ecap', 0, 0, 100), mkPart('cB', 'ecap', 0, 0, 330), mkPart('cC', 'ecap', 0, 0, 1000)];
+  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), stand(mkPart('rh', 'wiper', 0, 0), 's', 3.8 + LIFT.RAIL, 1.45), ...MIDS.flatMap((m, k) => m.parts(lay().ox[k]!)), mkPart('fulc', 'wedge', 0, 0), stand(mkPart('pen', 'bob', 0, 0, -0.25), 'pen', 5.68 + lay().T, 1.6 - 0.4), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13), mkPart('wA', 'piston', 0, 0, 1), mkPart('wD', 'piston', 0, 0, 2), mkPart('wB', 'piston', 0, 0, 5), mkPart('wC', 'piston', 0, 0, 15), mkPart('gA', 'gears', 0, 0, 1 / 3), mkPart('gB', 'gears', 0, 0, 1), mkPart('gC', 'gears', 0, 0, 3), stand(mkPart('trim', 'wiper', 0, 0), 'rt', 6.4 + GAP + G2 + lay().T, 1.2)];
 }
 let slotCache: Slot[] | null = null;
 export function machineSlots(): Slot[] {
   const L = lay();
   slotCache ??= [
-    { id: 's', x: 3.9, y: 1.45, a: 0, accepts: ['bar', 'bulb', 'res'] },
+    { id: 's', x: 3.8, y: 1.45, a: 0, accepts: ['wiper'], rail: [LIFT.RAIL, 0], step: 0.002 }, // the rheostat: 0 Ω at the left end, 20 Ω at the right
     ...MIDS.flatMap((m, k) => m.slots(L.ox[k]!)),
-    ...LEVER.D1.map((d, i): Slot => ({ id: 'f' + (i + 1), x: 4.647 + L.T + d * Math.cos(LEVER.TILT), y: 1.08 - d * Math.sin(LEVER.TILT) - 0.035, a: 0, accepts: ['wedge'] })),
-    { id: 'pen', x: 5.68 + L.T, y: 1.4, a: 0, accepts: ['bob'] },
+    { id: 'f', x: 4.647 + L.T + LEVER.R0 * Math.cos(LEVER.TILT), y: 1.08 - LEVER.R0 * Math.sin(LEVER.TILT) - 0.035, a: 0, accepts: ['wedge'], rail: [(LEVER.R1 - LEVER.R0) * Math.cos(LEVER.TILT), -(LEVER.R1 - LEVER.R0) * Math.sin(LEVER.TILT)], step: 0.002 },
+    { id: 'pen', x: 5.68 + L.T, y: 1.6 - RES.L0, a: 0, accepts: ['bob'], rail: [0, -(RES.L1 - RES.L0)], step: 0.005 }, // the bauble is slid along its string: 10 to 50 cm
     { id: 'h1', x: 5.3 + GAP + L.T, y: 1.5, a: 0, accepts: ['plate'] },
     { id: 'ws', x: 6.06 + GAP + L.T, y: 1.2, a: 0, accepts: ['piston'] },
     { id: 'gs', x: 5.95 + GAP + G2 + L.T, y: 0.8, a: 0, accepts: ['gears'] },
-    { id: 'cs', x: 6.68 + GAP + G2 + L.T, y: 1.02, a: 0, accepts: ['ecap'] },
+    { id: 'rt', x: 6.4 + GAP + G2 + L.T, y: 1.2, a: 0, accepts: ['wiper'], rail: [DELAY.RAIL, 0], step: 0.002 }, // the trimmer: 1 kΩ at the left end, 33 kΩ at the right, each step the same part more
     { id: 'h2', x: 5.3 + GAP + L.T, y: 1.54, a: 0, accepts: ['plate'] },
     { id: 'b', x: 6.07 + GAP + G2 + L.T, y: 1.45, a: 0, accepts: ['strip', 'stripR'] },
   ];
@@ -122,7 +129,9 @@ export const STRIP = {
 /** the lever: a ball in the cup at one end has to raise the hammer's latch rod at the other by 2 cm */
 export const LEVER = {
   LEN: 0.54, // m, cup end to rod end
-  D1: [0.27, 0.44, 0.486], // m from the cup end to each of the three notches for the fulcrum
+  D1: [0.27, 0.44, 0.486], // m from the cup end: arm ratios 1 : 1, 4.4 : 1 and 9 : 1 (the middle one is the known good place)
+  R0: 0.2, // m from the cup end: the fulcrum's rail runs from here
+  R1: 0.5, // to here
   ROD: 2.5, // kg, the latch rod standing on the short arm
   BEAM: 0.15, // kg
   DROP: 0.15, // m the cup end can go down before it meets its stop
@@ -163,7 +172,15 @@ export const PRESS = {
 /** the delay: the strip closes a contact; the cart with the box starts, and a capacitor charges through a resistor until the relay of the claw pulls */
 export const DELAY = {
   V0: 9, // V
-  R: 10e3, // Ω
+  R: 10e3, // Ω, the setting that fits gears 24 : 24
+  C: 330e-6, // F
+  RAIL: 0.24, // m, the trimmer's track
+  R0: 1e3, // Ω at its left end
+  R1: 33e3, // Ω at its right end
+  /** Ω with the wiper t m along the track (a logarithmic track) */
+  ohms: (t: number): number => DELAY.R0 * (DELAY.R1 / DELAY.R0) ** (t / DELAY.RAIL),
+  /** m along the track for r Ω */
+  railOf: (r: number): number => (DELAY.RAIL * Math.log(r / DELAY.R0)) / Math.log(DELAY.R1 / DELAY.R0),
   K: 1 - 1 / Math.E, // the relay pulls at this part of V0: after exactly one R·C
   V: 0.1, // m/s of the cart with gears 1 : 1: the clockwork turns once a second, the belt's drum winds 10 cm a turn
   X0: 5.88 + GAP + G2, // m (+T), where the cart starts; the claw hangs 37 cm further
@@ -175,6 +192,8 @@ export const DELAY = {
 export const RES = {
   A: 0.01, // m
   T0: 1, // s, one turn of the crank
+  L0: 0.1, // m, the shortest string
+  L1: 0.5, // m, the longest
   GAMMA: 0.15, // 1/s, air and string
   TH: 0.35, // rad, where the paddle of the hammer's pin stands
   RUN: 6, // s the clockwork runs
@@ -229,7 +248,7 @@ export const GEAR = {
     return GEAR.settle(n) * n * GEAR.RB * (t - tc * (1 - Math.exp(-t / tc)));
   },
 };
-export const LIFT = { U: 9, R_BAT: 0.5, R_MOT: 2, I_FUSE: 3, R_OK: 0.6 };
+export const LIFT = { U: 9, R_BAT: 0.5, R_MOT: 2, I_FUSE: 3, R_OK: 2, RH: 20, RAIL: 0.2 }; // RH: Ω of the whole rheostat, along RAIL m; R_OK: a setting that works
 const KM = 25; // N per A at the lift's rope = V per (m/s): motor constant over the drum radius
 
 function sign(c: Ctx, x: number, y: number, name: string): void {
@@ -304,7 +323,9 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const bat = cir.branch(0, 1, 0.5, 9);
   const sw = cir.branch(1, 2, 1e9);
   const fil = inSocket?.type === 'bulb' ? new Filament(2) : null; // a small lamp: 2 Ω cold, some 15 Ω white-hot
-  const s1 = cir.branch(2, 3, inSocket?.type === 'bar' ? 0.005 : inSocket?.type === 'res' ? inSocket.len : fil ? fil.R0 : 1e9);
+  const rOhm = inSocket ? Math.max(0.005, ((inSocket.x - 3.8) / LIFT.RAIL) * LIFT.RH) : 1e9; // the wire between the left end and the wiper
+  const s1 = cir.branch(2, 3, rOhm);
+  S.probes['R'] = rOhm;
   const mot = cir.branch(3, 0, 2, 0, 0.01);
   let closed = spawn > EL;
   let closedAt = -1;
@@ -314,7 +335,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   });
   const wires: Wire[] = [
     mkWire([3.8, 1.05, 3.62, 1.05, 3.62, 1.45, 3.79, 1.45], () => bat.i),
-    mkWire([4.01, 1.45, 4.2, 1.45, 4.2, 1.6, 4.3, 1.6], () => bat.i),
+    mkWire([4.01, 1.5, 4.2, 1.5, 4.2, 1.6, 4.3, 1.6], () => bat.i),
     mkWire([4.47, 1.6, 4.58, 1.6, 4.58, 0.46, 4.52, 0.46], () => bat.i),
     mkWire([4.5, 0.36, 4.15, 0.36, 4.15, 1.05, 4.0, 1.05], () => bat.i),
   ];
@@ -330,8 +351,8 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   S.plank(4.52 + T, 1.22, 4.63 + T, 1.205);
   S.plank(4.755 + T, 1.2, 4.755 + T, 1.42, 0.01, '#8a949b').e = 0; // a felt pad: a ball that comes fast drops into the cup all the same
   const wedge = parts.find((p) => p.type === 'wedge' && p.slot);
-  const notch = wedge ? Number(wedge.slot!.slice(1)) - 1 : -1;
-  const d1 = notch >= 0 ? LEVER.D1[notch]! : LEVER.D1[1]!;
+  const notch = wedge ? 0 : -1;
+  const d1 = wedge ? (wedge.x - (4.647 + T)) / Math.cos(LEVER.TILT) : LEVER.D1[1]!; // m from the cup end to where the fulcrum stands on its rail
   const d2 = LEVER.LEN - d1;
   const CX = 4.647 + T; // the cup end at rest
   const CY = 1.08;
@@ -361,9 +382,11 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const rise = (): number => d2 * (beam.a - beam.amin); // of the rod, m (small angles)
   let tipped = false;
   // ---- resonance: the lever's rod starts a crank that shakes the support of a pendulum; the swing has to grow until the string strikes the paddle
-  const bob = parts.find((p) => p.slot === 'pen');
   const RX = 5.68 + T; // the support's middle
   const RY = 1.6;
+  const bobP = parts.find((p) => p.slot === 'pen');
+  const bob = bobP ? { len: Math.max(RES.L0, Math.min(RES.L1, RY - bobP.y)) } : null; // the string is as long as the bauble hangs low
+  if (bob) S.probes['L'] = bob.len;
   let crankAt = -1;
   let crankA = 0;
   let pivot = 0;
@@ -412,7 +435,10 @@ export function buildMachine(S: Sim, parts: Part[]): void {
     },
   });
   // ---- delay: the box rides a clockwork cart; the claw opens one R·C after the strip has closed the contact
-  const cap = parts.find((p) => p.slot === 'cs');
+  const trim = parts.find((p) => p.slot === 'rt');
+  const rTrim = trim ? DELAY.ohms(trim.x - (6.4 + GAP + G2 + T)) : 1e12;
+  const cap = trim ? { len: DELAY.C * 1e6 } : null; // without the wiper the capacitor never charges
+  S.probes['Rk'] = rTrim / 1000;
   const gear = parts.find((p) => p.slot === 'gs');
   let turn = 0; // turns of the first gear
   let gw = 0; // rad/s of the first gear
@@ -427,10 +453,36 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const cartX = (): number => DELAY.X0 + T + cart.s;
   S.boxX = 6.25 + GAP + G2 + T;
   let contact = -1; // when the strip closed it
+  // the wires of the last stages: charges run along each while its current flows, so it can be seen what sets off what
+  const O2 = GAP + G2 + T;
+  const wReed = [
+    mkWire([UX + 0.5, 1.282, UX + 0.5, 1.37, UX + G2 + 0.09, 1.37, UX + G2 + 0.09, 1.325], () => (burn >= 0 ? 1 : 0)),
+    mkWire([UX + G2 + 0.12, 1.262, UX + G2 + 0.12, 1.2, UX + 0.5, 1.2, UX + 0.5, 1.258], () => (burn >= 0 ? 1 : 0)),
+  ];
+  const iCharge = (): number => (contact >= 0 && trim ? 0.25 + (1.5 * (DELAY.V0 - vc)) / DELAY.V0 : 0); // the charging current fades as the capacitor fills
+  const wDelay = [
+    mkWire([6.275 + O2, 1.4, 6.36 + O2, 1.4, 6.36 + O2, 1.2, 6.68 + O2, 1.2, 6.68 + O2, 1.075], iCharge),
+    mkWire([6.68 + O2, 0.965, 6.68 + O2, 0.84, 6.33 + O2, 0.84, 6.33 + O2, 1.372, 6.275 + O2, 1.372], iCharge),
+    // a branch to the pawl on the clockwork's gear: the same contact lets the cart go
+    mkWire([6.33 + O2, 0.905, 5.89 + O2, 0.905], () => (contact >= 0 ? 1 : 0)),
+    // from the voltmeter's relay to the claw
+    mkWire([6.82 + O2, 1.095, 6.82 + O2, 1.62, 6.29 + O2, 1.62], () => (dropped ? 1 : 0)),
+  ];
   let vc = 0; // V on the capacitor
   let inBox = 0;
   let lid = 0;
-  S.scribbles.push(['a = 5/7 · g · sin θ', 0.6, 1.72, 0.036], ['m g h = ½ m v² + ½ I ω²', 1.75, 1.45, 0.036], ['P = U · I = m g v', 3.1, 1.66, 0.036], ['F₁ d₁ = F₂ d₂', 4.97 + T, 1.27, 0.032], ['T = 2π √(L / g)', 5.68 + T, 0.78, 0.032], ['m g / A = ρ g h', 6.17 + GAP + T, 1.63, 0.03], ['V = V₀ (1 − e^(−t / RC))', 6.56 + GAP + G2 + T, 0.7, 0.026], ['T · V ^ (γ−1) = const', 5.5 + GAP + T, 1.74, 0.034], ['α brass > α steel', 6.38 + GAP + G2 + T, 1.6, 0.03]);
+  // each law is pencilled where it acts; a thin line leads to the thing when the note cannot sit on it
+  S.scribbles.push(
+    ['a = 5/7 · g · sin θ', 0.5, 1.63, 0.03, 0.7, 1.5],
+    ['m g h = ½ m v² + ½ I ω²', 1.66, 0.74, 0.03, 2.12, 0.52],
+    ['P = U · I = m g v', 3.72, 1.68, 0.03, 4.3, 1.62],
+    ['F₁ d₁ = F₂ d₂', 4.97 + T, 1.27, 0.03],
+    ['T = 2π √(L / g)', 5.25 + T, 1.3, 0.028, 5.66 + T, 1.36],
+    ['m g / A = ρ g h', 6.17 + GAP + T, 1.63, 0.028, 6.26 + GAP + T, 1.36],
+    ['τ = R · C', 6.4 + GAP + G2 + T, 0.98, 0.03, 6.66 + GAP + G2 + T, 1.03],
+    ['T · V ^ (γ−1) = const', 4.93 + GAP + T, 0.53, 0.026, 5.31 + GAP + T, 0.48],
+    ['α brass > α steel', 5.9 + GAP + G2 + T, 1.52, 0.026],
+  );
   S.probes['gate'] = spawn;
   {
     // chalk dust behind the ball: the last three seconds of its way; when a run comes to a stop short of the lever, they stay on the paper
@@ -496,7 +548,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           [th, om] = RES.step(th, om, bob.len, acc, dt);
           swing = Math.max(swing, Math.abs(th));
           S.probes['swing'] = swing;
-          if (th >= RES.TH && bob.len >= 0.245) {
+          if (th >= RES.TH && bob.len >= 0.224) { // the string, or the bauble itself (2.6 cm across), reaches the paddle 25 cm down
             // the string comes against the paddle: the pin of the hammer is out
             knocked = true;
             S.probes['knock'] = S.t;
@@ -602,7 +654,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         cart.sv = stop ? 0 : gw * gear.len * GEAR.RB;
         cart.frozen = stop;
         if (cap && !dropped) {
-          vc += (dt * (DELAY.V0 - vc)) / (DELAY.R * cap.len * 1e-6);
+          vc += (dt * (DELAY.V0 - vc)) / (rTrim * cap.len * 1e-6);
           S.keepAlive();
           if (vc >= DELAY.K * DELAY.V0) {
             dropped = true;
@@ -628,9 +680,9 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       sign(c, 3.9, 0.8, 'ELECTRICITY');
       MIDS.forEach((m, k) => sign(c, L.ox[k]! + (m.signX ?? m.at), m.signY, m.name));
       sign(c, 4.9 + T, 1.4, 'LEVER');
-      sign(c, 5.98 + GAP + G2 + T, 1.0, 'FIRE');
+      sign(c, 5.1 + GAP + T, 0.4, 'FIRE');
       sign(c, 6.08 + GAP + G2 + T, 1.66, 'HEAT');
-      sign(c, 6.72 + GAP + G2 + T, 1.52, 'DELAY');
+      sign(c, 6.66 + GAP + G2 + T, 1.52, 'DELAY');
       sign(c, 5.95 + GAP + G2 + T, 0.655, 'GEARS');
       {
         // the ruler of the cart, and the plumb line of the claw
@@ -659,7 +711,14 @@ export function buildMachine(S: Sim, parts: Part[]): void {
             disc(c, AX, GY, 0.012, COL.brass, LW * 0.6);
             disc(c, BX, GY, 0.016, '#aab3b8', LW * 0.6);
           }
-          text(c, 'spring + fan: 1 turn / s', AX - 0.02, GY + 0.115, 0.02, 'rgba(42,32,25,0.75)');
+          text(c, 'spring + fan: 1 turn / s', AX - 0.02, GY + 0.16, 0.02, 'rgba(42,32,25,0.75)');
+          {
+            // the pawl: a magnet lifts it off the gear when the strip's contact closes
+            const rA = gear ? Math.round((48 * gear.len) / (1 + gear.len)) * 0.0025 : 0.012;
+            const up = contact >= 0;
+            box(c, AX - 0.022, GY + 0.105, 0.044, 0.03, up ? COL.mustard : '#59636b', 0.005, LW * 0.6);
+            line(c, [AX, GY + 0.105, AX, GY + rA - 0.006 + (up ? 0.022 : 0)], INK, LW * 1.4);
+          }
           text(c, '10 cm / turn', BX + 0.105, GY + 0.03, 0.02, 'rgba(42,32,25,0.75)', 'left');
         }
         c.save();
@@ -681,31 +740,44 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         // the circuit: contact, 10 kΩ, the capacitor, 9 V; a voltmeter across the capacitor works the relay of the claw
         const cu = '#b5653a';
         const live = contact >= 0;
-        line(c, [6.275 + GAP + G2 + T, 1.4, 6.36 + GAP + G2 + T, 1.4, 6.36 + GAP + G2 + T, 1.2, 6.68 + GAP + G2 + T, 1.2, 6.68 + GAP + G2 + T, 1.075], cu, LW * 0.8);
-        line(c, [6.68 + GAP + G2 + T, 0.965, 6.68 + GAP + G2 + T, 0.84, 6.33 + GAP + G2 + T, 0.84, 6.33 + GAP + G2 + T, 1.372, 6.275 + GAP + G2 + T, 1.372], cu, LW * 0.8);
-        line(c, [6.245 + GAP + G2 + T, 1.4, 6.285 + GAP + G2 + T, 1.4], INK, LW * 1.3);
-        line(c, [6.245 + GAP + G2 + T, live ? 1.394 : 1.372, 6.285 + GAP + G2 + T, live ? 1.394 : 1.372], INK, LW * 1.3);
-        box(c, 6.46 + GAP + G2 + T, 1.182, 0.1, 0.036, '#e9dcc0', 0.008, LW * 0.7);
-        text(c, '10 kΩ', 6.51 + GAP + G2 + T, 1.199, 0.02, INK);
+        for (const w of [...wDelay, ...wReed]) w.phase += w.cur() * 0.004;
+        for (const w of wDelay.slice(0, 3)) drawWire(c, w, 1);
+        // the contact under the strip's tip: two brass leaves, a red cap on the upper one that the tip presses down
+        box(c, 6.235 + O2, 1.366, 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
+        box(c, 6.235 + O2, (live ? 1.376 : 1.398), 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
+        box(c, 6.243 + O2, (live ? 1.384 : 1.406), 0.02, 0.012, COL.red, 0.004, LW * 0.5);
+        if (live) disc(c, 6.262 + O2, 1.378, 0.02, 'rgba(255,226,122,0.45)', 0);
+        {
+          // the trimmer: a track of carbon, the wiper on it; the current goes through the part left of the wiper
+          const x0 = 6.4 + GAP + G2 + T;
+          box(c, x0, 1.184, DELAY.RAIL, 0.032, '#4a4038', 0.008, LW * 0.6);
+          if (trim) box(c, x0, 1.184, Math.max(0.004, trim.x - x0), 0.032, '#b5653a', 0.008, LW * 0.6);
+          for (const k of [1, 2, 3, 5, 10, 20, 30]) {
+            const x = x0 + DELAY.railOf(k * 1000);
+            line(c, [x, 1.18, x, 1.166], 'rgba(42,32,25,0.6)', LW * 0.5);
+            if (k === 1 || k === 3 || k === 10 || k === 30) text(c, String(k), x, 1.148, 0.019, 'rgba(42,32,25,0.75)');
+          }
+          text(c, 'kΩ', x0 + DELAY.RAIL + 0.035, 1.148, 0.019, 'rgba(42,32,25,0.75)');
+          if (trim) {
+            c.save();
+            c.translate(trim.x, 1.2);
+            drawPart(c, 'wiper');
+            c.restore();
+          }
+        }
         drawBattery(c, 6.5 + GAP + G2 + T, 0.84);
-        if (!cap) {
-          line(c, [6.665 + GAP + G2 + T, 1.075, 6.695 + GAP + G2 + T, 1.075], INK, LW);
-          line(c, [6.665 + GAP + G2 + T, 0.965, 6.695 + GAP + G2 + T, 0.965], INK, LW);
-        } else {
+        {
           line(c, [6.68 + GAP + G2 + T, 1.075, 6.68 + GAP + G2 + T, 0.965], cu, LW * 0.8);
           c.save();
           c.translate(6.68 + GAP + G2 + T, 1.02);
-          drawPart(c, 'ecap', cap.len);
+          drawPart(c, 'ecap', DELAY.C * 1e6);
           c.restore();
         }
         line(c, [6.68 + GAP + G2 + T, 1.13, 6.82 + GAP + G2 + T, 1.13, 6.82 + GAP + G2 + T, 1.095], cu, LW * 0.5);
         line(c, [6.68 + GAP + G2 + T, 0.9, 6.82 + GAP + G2 + T, 0.9, 6.82 + GAP + G2 + T, 0.945], cu, LW * 0.5);
         dial(c, 6.82 + GAP + G2 + T, 1.02, 0.075, vc, 0, 9, 'V', { ticks: [0, 3, 6, 9], mark: DELAY.K * DELAY.V0 });
         // the relay's line to the claw
-        c.save();
-        c.setLineDash([0.012, 0.012]);
-        line(c, [6.82 + GAP + G2 + T, 1.095, 6.82 + GAP + G2 + T, 1.62, 6.29 + GAP + G2 + T, 1.62], dropped ? COL.red : 'rgba(42,32,25,0.45)', LW * 0.6);
-        c.restore();
+        drawWire(c, wDelay[3]!, 1);
       }
       {
         // the cord from the beam's short arm to the pin of the hammer
@@ -713,18 +785,24 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         const co = Math.cos(beam.a);
         const si = Math.sin(beam.a);
         const P = (lx: number, ly: number): [number, number] => [beam.x + lx * co - ly * si, beam.y + lx * si + ly * co];
-        LEVER.D1.forEach((d, i) => {
-          const nx = CX + d * Math.cos(LEVER.TILT);
-          const ny = CY - d * Math.sin(LEVER.TILT);
-          line(c, [nx, ny - 0.075, nx, ny - 0.1 - (i === 2 ? 0.04 : 0)], 'rgba(42,32,25,0.35)', LW * 0.5);
-          text(c, ['1 : 1', '4 : 1', '9 : 1'][i]!, nx, ny - 0.12 - (i === 2 ? 0.04 : 0), 0.024, 'rgba(42,32,25,0.7)');
-          if (i === notch) {
+        {
+          // a rail under the bar with the arm ratios marked on it; the fulcrum stands anywhere along it
+          const ux = Math.cos(LEVER.TILT);
+          const uy = -Math.sin(LEVER.TILT);
+          const at = (d: number, o: number): [number, number] => [CX + d * ux + o * uy, CY + d * uy - o * ux];
+          line(c, [...at(LEVER.R0, 0.075), ...at(LEVER.R1, 0.075)], 'rgba(42,32,25,0.45)', LW * 0.5);
+          for (const r of [1, 2, 3, 4, 6, 9]) {
+            const d = (LEVER.LEN * r) / (r + 1);
+            line(c, [...at(d, 0.075), ...at(d, 0.092)], 'rgba(42,32,25,0.6)', LW * 0.5);
+            if (r !== 3 && r !== 6) text(c, r + ' : 1', at(d, r === 4 ? 0.15 : 0.115)[0] - 0.012, at(d, r === 4 ? 0.15 : 0.115)[1] - 0.004, 0.02, 'rgba(42,32,25,0.75)');
+          }
+          if (wedge) {
             c.save();
-            c.translate(nx, ny - 0.035);
+            c.translate(...at(d1, 0.035));
             drawPart(c, 'wedge');
             c.restore();
           }
-        });
+        }
         capsule(c, ...P(-d1, 0), ...P(d2, 0), 0.012, COL.copper);
         capsule(c, ...P(-d1, 0), ...P(-d1, 0.075), 0.01, COL.copper);
         capsule(c, ...P(-d1 + 0.17, 0), ...P(-d1 + 0.17, 0.04), 0.01, COL.copper);
@@ -768,6 +846,12 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           text(c, k * 10 + (k === 5 ? ' cm' : ''), RX + 0.25, RY - k * 0.1, 0.02, 'rgba(42,32,25,0.75)', 'left');
         }
         line(c, [RX + 0.2, RY, RX + 0.2, RY - 0.5], 'rgba(42,32,25,0.6)', LW * 0.5);
+        // on the ruler's other side: the time of one swing of a pendulum that long
+        for (const Ts of [0.8, 1, 1.2, 1.4]) {
+          const Lp = (G * Ts * Ts) / (4 * Math.PI * Math.PI);
+          line(c, [RX + 0.18, RY - Lp, RX + 0.2, RY - Lp], 'rgba(42,32,25,0.6)', LW * 0.5);
+          text(c, Ts + ' s', RX + 0.17, RY - Lp, 0.02, 'rgba(42,32,25,0.75)', 'right');
+        }
         // the paddle on the pin's cord: the string of a swing 20° wide strikes it
         const PL = 0.25;
         const pdx = RX + PL * Math.sin(RES.TH) + 0.012;
@@ -793,7 +877,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           c.save();
           c.translate(bx2, by2);
           c.rotate(th);
-          drawPart(c, 'bob', -bob.len);
+          drawPart(c, 'bob', -0.25);
           c.restore();
         } else line(c, [px, RY - 0.016, px, RY - 0.04], '#5a4630', LW * 0.7);
         sign(c, RX, 0.9, 'RESONANCE');
@@ -849,11 +933,26 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       drawBattery(c, 3.9, 1.05);
       disc(c, 3.79, 1.45, 0.014, COL.brass, LW * 0.6);
       disc(c, 4.01, 1.45, 0.014, COL.brass, LW * 0.6);
-      if (inSocket) {
-        c.save();
-        c.translate(3.9, 1.45);
-        drawPart(c, inSocket.type, 0, fil?.glow ?? 0);
-        c.restore();
+      {
+        // the rheostat: bare resistance wire wound on a rod, a wiper on a brass bar above it; the current goes through the turns left of the wiper
+        const xw = inSocket ? inSocket.x : 3.8;
+        box(c, 3.8, 1.432, LIFT.RAIL, 0.036, '#d9cfb8', 0.01, LW * 0.6);
+        for (let k = 0; k <= 40; k++) {
+          const x = 3.8 + (k / 40) * LIFT.RAIL;
+          line(c, [x - 0.002, 1.434, x + 0.002, 1.466], inSocket && x <= xw + 1e-6 ? '#b5653a' : 'rgba(42,32,25,0.3)', LW * 0.5);
+        }
+        line(c, [3.8, 1.5, 4.01, 1.5, 4.01, 1.45], '#b08a3c', LW * 1.2);
+        for (let k = 0; k <= 4; k++) {
+          const x = 3.8 + (k / 4) * LIFT.RAIL;
+          line(c, [x, 1.425, x, 1.41], 'rgba(42,32,25,0.6)', LW * 0.5);
+          text(c, k * 5 + (k === 4 ? ' Ω' : ''), x + (k === 4 ? 0.012 : 0), 1.39, 0.02, 'rgba(42,32,25,0.75)');
+        }
+        if (inSocket) {
+          c.save();
+          c.translate(xw, 1.45);
+          drawPart(c, 'wiper');
+          c.restore();
+        }
       }
       dial(c, 3.3, 1.42, 0.1, bat.i, 0, 5, 'A', { ticks: [0, 1, 2, 3, 4, 5], peak: iPeak, red: I_FUSE, mark: ((0.6 + 0.88) * G) / KM }); // the mark: the current whose pull just carries platform and ball
       {
@@ -973,8 +1072,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           box(c, x2 + w + 0.008, ry - PRESS.BAND, 0.045, 2 * PRESS.BAND, on ? COL.mustard : '#cfd6da', 0.004, LW * 0.6);
           line(c, [x2 + w + 0.014, ry, x2 + w + 0.046, ry + (on ? 0 : 0.007)], INK, LW * 0.5);
           const cu = '#b5653a';
-          line(c, [x2 + w + 0.03, ry + PRESS.BAND, x2 + w + 0.03, 1.37, UX + G2 + 0.09, 1.37, UX + G2 + 0.09, 1.325], cu, LW * 0.6);
-          line(c, [x2 + w + 0.03, ry - PRESS.BAND, x2 + w + 0.03, 1.2, UX + G2 + 0.12, 1.2, UX + G2 + 0.12, 1.262], cu, LW * 0.6);
+          for (const wr of wReed) drawWire(c, wr, 1);
           line(c, [UX + 0.6, 1.185, UX + 0.6, 1.215], INK, LW * 1.4); // a cell in the wire
           line(c, [UX + 0.61, 1.175, UX + 0.61, 1.225], INK, LW * 0.6);
           text(c, '5 cm²', x2, 0.925, 0.02, 'rgba(42,32,25,0.75)');

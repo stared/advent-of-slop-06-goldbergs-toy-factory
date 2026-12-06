@@ -23,7 +23,7 @@ export const COL = {
   green: '#5d9b4c',
 };
 
-export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float' | 'strip' | 'stripR' | 'spring' | 'weight' | 'res' | 'wedge' | 'ecap' | 'horn' | 'bob' | 'gears' | 'gram' | 'piston';
+export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float' | 'strip' | 'stripR' | 'spring' | 'weight' | 'res' | 'wedge' | 'ecap' | 'horn' | 'bob' | 'gears' | 'gram' | 'piston' | 'wiper' | 'screw';
 export interface Part {
   id: string;
   type: PartType;
@@ -42,6 +42,26 @@ export interface Slot {
   y: number;
   a: number;
   accepts: PartType[];
+  /** a rail: the part may stand anywhere between (x, y) and (x + rail[0], y + rail[1]); where it stands is the setting */
+  rail?: [number, number];
+  /** steps along the rail, m (0 or absent: continuous) */
+  step?: number;
+}
+/** the point of a slot nearest to (x, y), and how far along its rail that is, m */
+export function railSnap(s: Slot, x: number, y: number): { x: number; y: number; t: number; d: number } {
+  if (!s.rail) return { x: s.x, y: s.y, t: 0, d: Math.hypot(x - s.x, y - s.y) };
+  const L = Math.hypot(s.rail[0], s.rail[1]);
+  const ux = s.rail[0] / L;
+  const uy = s.rail[1] / L;
+  let t = Math.max(0, Math.min(L, (x - s.x) * ux + (y - s.y) * uy));
+  if (s.step) t = Math.min(L, Math.round(t / s.step) * s.step);
+  const px = s.x + ux * t;
+  const py = s.y + uy * t;
+  return { x: px, y: py, t, d: Math.hypot(x - px, y - py) };
+}
+/** how far along the rail of its slot a part stands, m */
+export function railT(s: Slot, p: Part): number {
+  return railSnap(s, p.x, p.y).t;
 }
 export interface Ent {
   update?(dt: number): void;
@@ -357,7 +377,7 @@ export class Sim {
   trails: number[][] = []; // paths of the balls, shown as ghosts after a reset
   private steps = 0;
   boxX = 2.9;
-  scribbles: [string, number, number, number][] = []; // pencil notes on the wall: text, x, y, size
+  scribbles: [string, number, number, number, number?, number?][] = []; // pencil notes on the wall: text, x, y, size; and, if it does not sit right on the thing, the point a thin pencil line leads to
   /** set when this is one stage of the long machine: its end hands over to the next stage instead of boxing a toy */
   chain: { first: boolean; last: boolean } | null = null;
   handoff = false;

@@ -1,5 +1,5 @@
 // the stages between the lift and the lever; each registers itself with the machine, in the order the ball meets them
-import { COL, FLOOR, INK, LW, box, dial, disc, line, text, type Part, type Sim } from './game';
+import { COL, FLOOR, INK, LW, box, dial, disc, line, railT, text, type Part, type Sim, type Slot } from './game';
 import { drawPart } from './levels';
 import { mkPart } from './levels';
 import { addMid } from './machine';
@@ -11,10 +11,22 @@ import { rampEnds } from './levels';
 
 // ---------------- spring: Hooke's law. A latched spring shoots the ball up to the next shelf ----------------
 export const SPRING = {
-  X: 0.12, // m the spring is compressed by
+  X: 0.17, // m the spring is compressed by in the known solution (15 to 19.5 cm work)
+  K: 550, // N/m, the one spring
+  X0: 0.08, // m of compression with the seat at the bottom of its rail
+  RAIL: 0.16, // m the seat can be raised: so much more compression
+  REST: 0.3, // m along the barrel: where the latched plunger stands
   M: 0.2, // kg, the plunger
   TILT: (12 * Math.PI) / 180, // of the barrel, from the vertical
 };
+function springRail(ox: number): Slot & { rail: [number, number] } {
+  const ux = Math.sin(SPRING.TILT);
+  const uy = Math.cos(SPRING.TILT);
+  const bx = ox + 0.5 - ux * SPRING.REST;
+  const by = 0.93 - uy * SPRING.REST;
+  // 11 cm to the left of the barrel's axis, from 3 cm above its foot
+  return { id: 'spr', x: bx + ux * 0.03 - uy * 0.11, y: by + uy * 0.03 + ux * 0.11, a: 0, accepts: ['screw'], rail: [ux * SPRING.RAIL, uy * SPRING.RAIL], step: 0.0025 };
+}
 addMid({
   name: 'SPRING',
   w: 1.5,
@@ -22,9 +34,17 @@ addMid({
   signY: 0.62,
   gate: (h, ox) => h.x > ox + 0.06 && h.y > 1.1 && h.y < 1.4,
   spawn: [0.1, 1.24],
-  parts: () => [mkPart('spr-a', 'spring', 0, 0, 0.6), mkPart('spr-b', 'spring', 0, 0, 1.1), mkPart('spr-c', 'spring', 0, 0, 2)],
-  solve: () => [['spr-b', 'spr']],
-  slots: (ox) => [{ id: 'spr', x: ox + 0.47, y: 0.8, a: Math.PI / 2 - SPRING.TILT, accepts: ['spring'] }],
+  // one spring; its seat is a clamp on a rail beside the barrel: the higher the seat, the more the spring is pressed together under the latched plunger
+  parts: (ox = 0) => {
+    const p = mkPart('spr-s', 'screw', 0, 0);
+    const q = springRail(ox);
+    p.slot = 'spr';
+    p.x = q.x + (q.rail[0] * 0.02) / SPRING.RAIL;
+    p.y = q.y + (q.rail[1] * 0.02) / SPRING.RAIL;
+    return [p];
+  },
+  solve: () => [['spr-s', 'spr', SPRING.X - SPRING.X0]],
+  slots: (ox) => [springRail(ox)],
   build: (S: Sim, parts: Part[], ox: number, _hero: Body, _here: boolean) => {
     const ux = Math.sin(SPRING.TILT);
     const uy = Math.cos(SPRING.TILT);
@@ -33,9 +53,9 @@ addMid({
     S.plank(ox + 0.11, 1.2, ox + 0.4, 1.03);
     // landing shelf, and a roof that catches a shot too strong
     S.plank(ox + 0.78, 1.42, ox + 1.5, 1.36);
-    S.plank(ox + 0.95, 1.66, ox + 1.46, 1.6, 0.012, COL.woodDark);
-    S.plank(ox + 1.46, 1.6, ox + 1.46, 1.78, 0.012, COL.woodDark);
-    const REST = 0.3; // the plunger's position with the spring compressed
+    S.plank(ox + 1.12, 1.7, ox + 1.46, 1.64, 0.012, COL.woodDark);
+    S.plank(ox + 1.46, 1.64, ox + 1.46, 1.78, 0.012, COL.woodDark);
+    const REST = SPRING.REST; // the plunger's position with the spring compressed
     const bx = ox + 0.5 - ux * REST;
     const by = 0.93 - uy * REST;
     const cup = S.slider(bx, by, ux, uy, REST, SPRING.M);
@@ -46,11 +66,15 @@ addMid({
     cup.e = 0;
     cup.mu = 0.8;
     cup.smin = REST;
-    cup.smax = REST + SPRING.X;
+    const seat = parts.find((p) => p.slot === 'spr');
+    const z = seat ? railT(springRail(ox), seat) : 0; // m the seat is raised
+    const X = seat ? SPRING.X0 + z : 0; // m the spring is compressed by
+    cup.smax = REST + Math.max(X, 0.01);
     cup.frozen = true;
     cup.tag = 'plunger';
-    const spring = parts.find((p) => p.slot === 'spr');
-    const k = spring ? spring.len * 1000 : 0; // N/m
+    const spring = seat ? { len: SPRING.K / 1000 } : null;
+    const k = spring ? SPRING.K : 0; // N/m
+    S.probes['xSpring'] = X;
     let armed = -1;
     let fired = false;
     let launched = false;
@@ -58,7 +82,7 @@ addMid({
     S.button(ox + 0.56 + ux * 0.05, 0.92 + uy * 0.05, Math.PI, () => {
       armed = S.t;
     });
-    S.scribbles.push(['½ k x² = m g h', ox + 0.86, 1.02, 0.034]);
+    S.scribbles.push(['½ k x² = m g h', ox + 0.74, 0.7, 0.03]);
     S.ents.push({
       update: () => {
         if (armed >= 0 && !fired) {
@@ -72,7 +96,7 @@ addMid({
           }
         }
         if (fired) {
-          const x = REST + SPRING.X - cup.s; // how far the spring is still compressed
+          const x = REST + X - cup.s; // how far the spring is still compressed
           if (x <= 0) launched = true;
           // chalk where the ball stood highest: short of the shelf, or far above it
           const h = S.hero;
@@ -89,24 +113,34 @@ addMid({
         const at = (s: number, o: number): [number, number] => [bx + ux * s + px * o, by + uy * s + py * o];
         for (const o of [-0.075, 0.075]) line(c, [...at(0.02, o), ...at(REST - 0.03, o)], '#8a949b', LW * 1.4);
         line(c, [...at(0.02, -0.075), ...at(0.02, 0.075)], '#8a949b', LW * 2);
-        for (let i = 0; i <= 4; i++) {
-          // ruler: 3 cm a tick, 12 cm in all
-          const s = REST + (SPRING.X * i) / 4;
-          line(c, [...at(s, 0.085), ...at(s, i % 4 === 0 ? 0.115 : 0.1)], INK, LW * 0.5);
+        // the rail of the spring's seat, marked with the compression it gives: 2 cm a tick
+        for (let i = 0; i <= 8; i++) {
+          const sr = 0.03 + i * 0.02;
+          line(c, [...at(sr, 0.11), ...at(sr, i % 2 ? 0.125 : 0.135)], INK, LW * 0.5);
+          if (i % 2 === 0) text(c, String(8 + i * 2), ...at(sr, 0.165), 0.022, 'rgba(42,32,25,0.75)');
         }
-        text(c, 'x = 12 cm', at(REST + 0.07, 0.2)[0] - 0.02, at(REST + 0.07, 0.2)[1] - 0.14, 0.026, 'rgba(42,32,25,0.7)');
-        if (spring) {
-          const z: number[] = [...at(0.03, 0)];
+        line(c, [...at(0.03, 0.11), ...at(0.03 + SPRING.RAIL, 0.11)], INK, LW * 0.5);
+        text(c, 'x, cm', ...at(0.03 + SPRING.RAIL + 0.035, 0.15), 0.022, 'rgba(42,32,25,0.75)');
+        if (spring && seat) {
+          const s0 = 0.03 + z;
+          line(c, [...at(s0, -0.07), ...at(s0, 0.11)], '#59636b', LW * 1.6); // the seat, held by its clamp on the rail
+          c.save();
+          c.translate(seat.x, seat.y);
+          c.rotate(Math.PI / 2 - SPRING.TILT);
+          drawPart(c, 'screw');
+          c.restore();
+          const zz: number[] = [...at(s0, 0)];
           const top = cup.s - 0.02;
-          for (let i = 1; i < 12; i++) z.push(...at(0.03 + ((top - 0.03) * i) / 12, i % 2 ? 0.04 : -0.04));
-          z.push(...at(top, 0));
-          line(c, z, INK, LW * (1.1 + spring.len * 0.9));
-          line(c, z, '#aab4bb', LW * (0.5 + spring.len * 0.7));
+          for (let i = 1; i < 12; i++) zz.push(...at(s0 + ((top - s0) * i) / 12, i % 2 ? 0.04 : -0.04));
+          zz.push(...at(top, 0));
+          line(c, zz, INK, LW * 2.1);
+          line(c, zz, '#aab4bb', LW * 1.3);
+          text(c, SPRING.K + ' N/m', ...at(0.13, -0.17), 0.022, 'rgba(42,32,25,0.75)');
         }
         // the height the ball has to gain
         line(c, [ox + 0.7, 0.99, ox + 0.7, 1.42], 'rgba(42,32,25,0.35)', LW * 0.4);
         for (const y of [0.99, 1.42]) line(c, [ox + 0.68, y, ox + 0.72, y], 'rgba(42,32,25,0.5)', LW * 0.5);
-        text(c, 'h', ox + 0.66, 1.2, 0.03, 'rgba(42,32,25,0.6)');
+        text(c, '43 cm', ox + 0.645, 1.2, 0.024, 'rgba(42,32,25,0.7)');
         if (apex[1] > 0 && S.t - (S.probes['fired'] ?? 0) > 0.5) {
           line(c, [apex[0] - 0.05, apex[1] - 0.03, apex[0] + 0.05, apex[1] - 0.03], 'rgba(196,60,40,0.75)', LW * 0.7);
           c.setLineDash([0.012, 0.012]);
@@ -134,6 +168,8 @@ export const FLIGHT = {
   LIP: 1.04, // m from the stage's left edge to the end of the lip
   LIPY: 1.088, // m, the lip's plank
   TOP: 0.88, // m, the plane of the horn's mouth
+  RAIL0: 0.3, // m beyond the lip: the horn's rail runs from here
+  RAIL1: 0.54, // to here
   SLOTS: [0.34, 0.414, 0.52], // m beyond the lip: a hoop would land at the first, a sliding block at the third; the second is where this ball does come down
   LOSS: 0.017, // of the speed, left in the bend of the ramp (the ball skids a little where the slope changes)
   HALF: 0.0645, // m, half the mouth (to the middle of its walls)
@@ -149,8 +185,9 @@ addMid({
   gate: (h, ox) => h.x > ox + 0.04 && h.y > 1.3 && h.x < ox + 0.5,
   spawn: [0.08, 1.41],
   parts: () => [mkPart('fli-h', 'horn', 0, 0, 0.2)],
-  solve: () => [['fli-h', 'fl2']],
-  slots: (ox) => FLIGHT.SLOTS.map((d, i) => ({ id: 'fl' + (i + 1), x: ox + FLIGHT.LIP + d, y: 0.8, a: 0, accepts: ['horn' as const] })),
+  solve: () => [['fli-h', 'fl', FLIGHT.SLOTS[1]! - FLIGHT.RAIL0]],
+  // one horn, and the whole length of the ruler to stand it on
+  slots: (ox) => [{ id: 'fl', x: ox + FLIGHT.LIP + FLIGHT.RAIL0, y: 0.8, a: 0, accepts: ['horn' as const], rail: [FLIGHT.RAIL1 - FLIGHT.RAIL0, 0] as [number, number], step: 0.005 }],
   build: (S: Sim, parts: Part[], ox: number, hero: Body, here: boolean) => {
     const felt = (x1: number, y1: number, x2: number, y2: number, col = COL.wood): Body => {
       const b = S.plank(ox + x1, y1, ox + x2, y2, 0.012, col);
@@ -183,9 +220,8 @@ addMid({
       bar.frozen = false;
       bar.s = bar.smax;
     }
-    const horn = parts.find((p) => p.slot?.startsWith('fl'));
-    const slot = horn ? Number(horn.slot!.slice(2)) - 1 : -1;
-    const xc = FLIGHT.LIP + (FLIGHT.SLOTS[slot] ?? 0);
+    const horn = parts.find((p) => p.slot === 'fl');
+    const xc = horn ? horn.x - ox : 0;
     const HALF = FLIGHT.HALF;
     if (horn) {
       const col = '#c44a3a';
@@ -194,7 +230,7 @@ addMid({
       felt(xc + HALF, FLIGHT.TOP - 0.012, xc + HALF, 0.845, col);
       felt(xc + HALF, 0.845, 1.66, 0.8, col);
     }
-    S.scribbles.push(['v² = 10/7 · g h', ox + 0.62, 1.4, 0.032], ['− 2 % in the bend', ox + 0.86, 1.0, 0.022], ['x = v t ,  h = ½ g t²', ox + 1.36, 1.2, 0.03]);
+    S.scribbles.push(['v² = 10/7 · g h', ox + 0.62, 1.4, 0.032], ['− 2 % in the bend', ox + 0.86, 1.0, 0.022], ['x = v t ,  h = ½ g t²', ox + 1.1, 1.17, 0.028]);
     let still = 0;
     let y0 = 0;
     let yLip = 0;
@@ -238,6 +274,13 @@ addMid({
       },
       draw: (c) => {
         const ink = 'rgba(42,32,25,0.6)';
+        {
+          // why the gate opens: the ball lies on a pad in the shelf; the pad's wire feeds the magnet that lifts the gate
+          const on = still > 0 || up;
+          line(c, [ox + 0.15, 1.35, ox + 0.15, 1.28, ox + 0.27, 1.28, ox + 0.27, 1.725, ox + 0.23, 1.725], on ? '#c7703a' : 'rgba(199,112,58,0.55)', LW * (on ? 0.9 : 0.6));
+          box(c, ox + 0.135, 1.349, 0.06, still > 0 || up ? 0.004 : 0.009, COL.red, 0.002, LW * 0.5);
+          box(c, ox + 0.17, 1.7, 0.06, 0.05, up ? '#ffd35a' : '#59636b', 0.006, LW * 0.7);
+        }
         box(c, bar.x - 0.012, bar.y - 0.012, 0.024, 0.224, '#8a949b', 0.01, LW * 0.8);
         // how far the ball's middle comes down on the ramp, and how far it falls to the mouth
         const yB = FLIGHT.LIPY + 0.042;
@@ -302,7 +345,7 @@ addMid({
   signY: 0.38,
   gate: (h, ox) => h.x > ox + 0.03 && h.y > 0.5 && h.y < 0.8 && h.x < ox + 0.5,
   spawn: [0.1, 0.68],
-  parts: () => [mkPart('pul-a', 'weight', 0, 0, 1), mkPart('pul-b', 'weight', 0, 0, 1.5), mkPart('pul-c', 'weight', 0, 0, 4)],
+  parts: () => [mkPart('pul-d', 'weight', 0, 0, 0.5), mkPart('pul-a', 'weight', 0, 0, 1), mkPart('pul-b', 'weight', 0, 0, 1.5), mkPart('pul-c', 'weight', 0, 0, 4)],
   solve: () => [['pul-b', 'pul']],
   slots: (ox) => [{ id: 'pul', x: ox + 0.81, y: 1.62, a: 0, accepts: ['weight'] }],
   build: (S: Sim, parts: Part[], ox: number, _hero: Body, here: boolean) => {
@@ -502,7 +545,7 @@ addMid({
   signY: 0.5,
   gate: (h, ox) => h.x > ox + 0.04 && h.y > 1.3 && h.x < ox + 0.3,
   spawn: [0.07, 1.44],
-  parts: () => [mkPart('buo-a', 'float', 0, 0, 800), mkPart('buo-b', 'float', 0, 0, 240), mkPart('buo-c', 'float', 0, 0, 7870)],
+  parts: () => [mkPart('buo-a', 'float', 0, 0, 800), mkPart('buo-c', 'float', 0, 0, 7870), mkPart('buo-b', 'float', 0, 0, 240)],
   solve: () => [['buo-b', 'buo']],
   slots: (ox) => [{ id: 'buo', x: ox + 0.3, y: 0.95, a: 0, accepts: ['float'] }],
   build: (S: Sim, parts: Part[], ox: number, _hero: Body, here: boolean) => {
@@ -562,7 +605,7 @@ addMid({
     S.button(ox + 0.407, BASE + LOCK.FH + 0.04, Math.PI, () => {
       if (armed < 0) armed = S.t; // the ball went down with a block that does not float
     });
-    S.scribbles.push(['ρ g V = (m + M) g', ox + 0.72, 1.2, 0.03]);
+    S.scribbles.push(['ρ g V = (m + M) g', ox + 0.72, 1.2, 0.028, ox + 0.42, 1.1]);
     S.ents.push({
       update: (dt) => {
         if (armed >= 0 && !open && S.t - armed > 0.4) {
@@ -700,7 +743,8 @@ addMid({
     };
     shoot();
     S.probes['cellAim'] = iCell;
-    S.scribbles.push(['angle in = angle out', ox + 1.02, 0.62, 0.03]);
+    const note: [string, number, number, number] = ['angle in = angle out', ox + 1.02, 0.62, 0.028]; // it goes where the beam meets the mirror
+    S.scribbles.push(note);
     S.ents.push({
       update: (dt) => {
         if (open && !latched) {
@@ -759,7 +803,20 @@ addMid({
         line(c, [ox + 0.855, 1.1, ox + 0.97, 0.99], 'rgba(42,32,25,0.4)', LW * 0.5);
         // the magnet over the barrier
         box(c, ox + 0.42, 1.56, 0.06, 0.05, '#59636b', 0.006, LW * 0.7);
-        line(c, [ox + 0.48, 1.585, ox + 0.6, 1.585, ox + 0.6, 1.14, ox + 0.855, 1.14], latched ? '#c7703a' : 'rgba(199,112,58,0.6)', LW * 0.6);
+        {
+          const pts = [ox + 0.855, 1.14, ox + 0.6, 1.14, ox + 0.6, 1.585, ox + 0.48, 1.585];
+          const on = open && iCell > LIGHT.I_PULL;
+          line(c, pts, on || latched ? '#c7703a' : 'rgba(199,112,58,0.6)', LW * (on || latched ? 0.9 : 0.6));
+          if (on) {
+            // charges on their way from the cell to the magnet
+            const ph = (performance.now() * 0.0004) % 0.07;
+            for (let d = ph; d < 0.82; d += 0.07) {
+              const [x, y] = d < 0.255 ? [ox + 0.855 - d, 1.14] : d < 0.7 ? [ox + 0.6, 1.14 + d - 0.255] : [ox + 0.6 - (d - 0.7), 1.585];
+              disc(c, x, y, 0.0065, '#ffe27a', LW * 0.4);
+            }
+          }
+          box(c, ox + 0.42, 1.56, 0.06, 0.05, latched ? '#ffd35a' : '#59636b', 0.006, LW * 0.7);
+        }
       },
       front: (c) => {
         if (S.t === 0) shoot(); // while building, the pencil line of the beam follows the mirror
@@ -775,6 +832,36 @@ addMid({
             c.setLineDash([0.012, 0.014]);
             line(c, tr.pts, 'rgba(120,96,60,0.6)', LW * 0.6);
             c.setLineDash([]);
+          }
+          // where the beam turns on the mirror: the normal, and the two equal angles marked on either side of it
+          note[1] = ox + 1.02;
+          note[2] = 0.62;
+          for (let i = 2; i + 3 < tr.pts.length; i += 2) {
+            const bx0 = tr.pts[i]!;
+            const by0 = tr.pts[i + 1]!;
+            if (!mirrors.some((m) => Math.abs((m[2] - m[0]) * (by0 - m[1]) - (m[3] - m[1]) * (bx0 - m[0])) < 1e-3 * Math.hypot(m[2] - m[0], m[3] - m[1]))) continue;
+            const aIn = Math.atan2(tr.pts[i - 1]! - by0, tr.pts[i - 2]! - bx0);
+            const aOut = Math.atan2(tr.pts[i + 3]! - by0, tr.pts[i + 2]! - bx0);
+            let d = aOut - aIn;
+            while (d > Math.PI) d -= 2 * Math.PI;
+            while (d < -Math.PI) d += 2 * Math.PI;
+            const aN = aIn + d / 2;
+            const ink = 'rgba(42,32,25,0.6)';
+            c.setLineDash([0.008, 0.008]);
+            line(c, [bx0, by0, bx0 + 0.13 * Math.cos(aN), by0 + 0.13 * Math.sin(aN)], ink, LW * 0.5);
+            c.setLineDash([]);
+            for (const [a0, a1] of [[aIn, aN], [aN, aOut]] as [number, number][]) {
+              c.beginPath();
+              c.arc(bx0, by0, 0.06, Math.min(a0, a1), Math.max(a0, a1));
+              c.strokeStyle = ink;
+              c.lineWidth = LW * 0.5;
+              c.stroke();
+              const am = (a0 + a1) / 2;
+              line(c, [bx0 + 0.052 * Math.cos(am), by0 + 0.052 * Math.sin(am), bx0 + 0.068 * Math.cos(am), by0 + 0.068 * Math.sin(am)], ink, LW * 0.5);
+            }
+            note[1] = bx0 + 0.07;
+            note[2] = by0 - 0.1;
+            break;
           }
         }
         box(c, bar.x - 0.012, bar.y - 0.012, 0.024, 0.224, '#8a949b', 0.01, LW * 0.8);

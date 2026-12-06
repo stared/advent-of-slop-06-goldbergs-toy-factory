@@ -255,8 +255,37 @@ export function buildLight(S: Sim, parts: Part[]): void {
 }
 
 export function drawMirror(c: Ctx, m: Seg): void {
-  line(c, [m[0], m[1], m[2], m[3]], INK, LW * 2.4);
-  line(c, [m[0], m[1], m[2], m[3]], '#cfe6ee', LW * 1.3);
-  line(c, [m[0], m[1], m[2], m[3]], '#ffffff', LW * 0.4);
-  disc(c, (m[0] + m[2]) / 2, (m[1] + m[3]) / 2, 0.012, COL.brass, LW * 0.6);
+  // a looking-glass seen from its edge: a wooden back with brass corners, hatched as in the textbooks, the silvered glass on the upper face with a glint on it
+  const L = Math.hypot(m[2] - m[0], m[3] - m[1]);
+  let a = Math.atan2(m[3] - m[1], m[2] - m[0]);
+  if (Math.cos(a) < 0) a += Math.PI; // the back is the lower face
+  c.save();
+  c.translate((m[0] + m[2]) / 2, (m[1] + m[3]) / 2);
+  c.rotate(a);
+  box(c, -L / 2 - 0.004, -0.028, L + 0.008, 0.028, '#8a5a34', 0.004, LW * 0.8);
+  for (let x = -L / 2 + 0.012; x < L / 2 - 0.004; x += 0.02) line(c, [x, -0.005, x - 0.012, -0.024], 'rgba(42,32,25,0.45)', LW * 0.45);
+  box(c, -L / 2, 0, L, 0.015, '#bfe3f2', 0.002, LW * 0.8);
+  c.fillStyle = 'rgba(255,255,255,0.9)';
+  c.fillRect(-L / 2 + 0.008, 0.008, L * 0.38, 0.004);
+  c.fillRect(L * 0.02, 0.008, L * 0.1, 0.004);
+  c.fillStyle = 'rgba(120,170,200,0.9)';
+  c.fillRect(-L / 2 + 0.004, 0.0015, L - 0.008, 0.002);
+  for (const x of [-L / 2 - 0.004, L / 2 - 0.01]) box(c, x, -0.03, 0.014, 0.048, COL.brass, 0.003, LW * 0.6);
+  // the glint: a four-pointed star where the light catches the glass
+  const gx = L * 0.3;
+  const gy = 0.02;
+  const tw = 0.75 + 0.25 * Math.sin(performance.now() * 0.003);
+  c.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const r = k % 2 ? 0.006 : 0.028 * tw;
+    const t = (k * Math.PI) / 4;
+    c.lineTo(gx + r * Math.cos(t), gy + r * Math.sin(t));
+  }
+  c.closePath();
+  c.fillStyle = '#ffffff';
+  c.fill();
+  c.strokeStyle = 'rgba(120,170,200,0.9)';
+  c.lineWidth = LW * 0.35;
+  c.stroke();
+  c.restore();
 }

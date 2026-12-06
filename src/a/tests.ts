@@ -4,7 +4,7 @@ import { Circuit } from './circuit';
 import { DT, Sim, type Part } from './game';
 import { A1_0, A2_0, CD, FH, HOSE, W1, W2, YB2, buildWater } from './water';
 import { N_GLASS, fresnel, trace } from './optics';
-import { DELAY, GEAR, LEVER, PRESS, LIFT, RES, STRIP, buildMachine, machineParts, machineWidth, solution } from './machine';
+import { DELAY, GEAR, LEVER, PRESS, LIFT, RES, STRIP, buildMachine, machineParts, machineSlots, machineWidth, solution } from './machine';
 import { FLIGHT, LIGHT, LOCK, PULLEY, SPRING } from './stages';
 
 export interface Check {
@@ -197,19 +197,25 @@ export function physTests(): Check[] {
 
   // 10. the one machine: run the known solution and compare each stage's numbers with its law
   {
-    const runMachine = (swap: [string, string][] = []): Record<string, number> => {
+    const runMachine = (swap: [string, string, number][] = []): Record<string, number> => {
+      const onRail = (p: Part, slot: string, t: number): void => {
+        const sl = machineSlots().find((q) => q.id === slot)!;
+        p.slot = slot;
+        if (sl.rail) {
+          const L = Math.hypot(sl.rail[0], sl.rail[1]);
+          p.x = sl.x + (sl.rail[0] / L) * t;
+          p.y = sl.y + (sl.rail[1] / L) * t;
+        }
+      };
       const S = new Sim(machineWidth(), 0);
       S.quiet = true;
       const parts = machineParts();
       for (const [id, a, b, ang] of solution()) {
         const p = parts.find((q) => q.id === id)!;
-        if (typeof a === 'string') p.slot = a;
+        if (typeof a === 'string') onRail(p, a, typeof b === 'number' ? b : 0);
         else Object.assign(p, { slot: 'free', x: a, y: b, a: ang });
       }
-      for (const [id, slot] of swap) {
-        for (const q of parts) if (q.slot === slot) q.slot = null;
-        parts.find((q) => q.id === id)!.slot = slot;
-      }
+      for (const [id, slot, t] of swap) onRail(parts.find((q) => q.id === id)!, slot, t);
       buildMachine(S, parts);
       for (const b of S.world.bodies) b.sync();
       for (let i = 0; i < 40 / DT && !S.won; i++) S.step();
@@ -218,7 +224,7 @@ export function physTests(): Check[] {
     const p = runMachine();
     out.push(check('machine: the known solution boxes the toy', p['won']!, 1, 0));
     const mm = SPRING.M + 0.88;
-    out.push(check('Hooke: speed of plunger and ball off a 1100 N/m spring pressed 12 cm, m/s', p['vLaunch']!, Math.sqrt((1100 * SPRING.X ** 2) / mm - 2 * G * SPRING.X * Math.cos(SPRING.TILT)), 0.01));
+    out.push(check('Hooke: speed of plunger and ball off a 550 N/m spring pressed 17 cm, m/s', p['vLaunch']!, Math.sqrt((SPRING.K * SPRING.X ** 2) / mm - 2 * G * SPRING.X * Math.cos(SPRING.TILT)), 0.01));
     out.push(check('rolling: speed of a ball that has rolled down 25 cm from rest (10/7 g h), m/s', p['vLip']!, Math.sqrt((10 / 7) * G * p['hRamp']!), 0.025));
     out.push(check('flight: how far beyond the lip the ball is after falling 25 cm, m', p['xFall']!, p['vLip']! * Math.sqrt((2 * p['hFall']!) / G), 0.01));
     out.push(check('flight: the same from the heights alone, less the 1.7 % of speed lost in the bend, m', p['xFall']!, FLIGHT.range(p['hRamp']!, p['hFall']!) * (1 - FLIGHT.LOSS), 0.005));
@@ -282,10 +288,10 @@ export function physTests(): Check[] {
     out.push(check('RC: time for 330 µF to reach 63.2 % of 9 V through 10 kΩ, s', p['tDelay']!, DELAY.R * 330e-6, 0.005));
     out.push(check('gears 24 : 24: way of the cart in that time, nearly 10 cm/s times R C, m', p['cartAt']!, DELAY.V * DELAY.R * 330e-6, 0.02));
     out.push(check('lever 4 : 1: rise of the short arm when the long one drops 15 cm, m', p['rise']!, 0.1 * Math.asin(LEVER.DROP / 0.44), 0.05));
-    out.push(check('lift: stall current through 0.6 Ω stays under the fuse, A', p['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT + LIFT.R_OK), 0.02));
-    const bar = runMachine([['bar', 's']]);
-    out.push(check('lift: switch-on current through the copper bar, A', bar['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT), 0.02));
-    out.push(check('lift: with the bar the fuse melts and the chain stops at the lift (gate)', bar['gate']!, 2, 0));
+    out.push(check('lift: stall current with the rheostat at 2 Ω stays under the fuse, A', p['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT + LIFT.R_OK), 0.02));
+    const bar = runMachine([['rh', 's', 0]]);
+    out.push(check('lift: switch-on current with the rheostat at 0 Ω, A', bar['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT), 0.02));
+    out.push(check('lift: at 0 Ω the fuse melts and the chain stops at the lift (gate)', bar['gate']!, 2, 0));
   }
   return out;
 }

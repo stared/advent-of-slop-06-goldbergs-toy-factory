@@ -1,4 +1,4 @@
-import { STYLE, COL, DT, FLOOR, INK, LW, Sim, VH, VW, box, disc, drawToy, line, text, type Ctx, type Part } from './game';
+import { railSnap, STYLE, COL, DT, FLOOR, INK, LW, Sim, VH, VW, box, disc, drawToy, line, text, type Ctx, type Part } from './game';
 import { solution, stageNames, gateOfPart, lastGate, machineWidth, spawns, stageCount, stageOfPart, stageX } from './machine';
 import './stages';
 const MW = machineWidth();
@@ -65,6 +65,7 @@ function buildCam(): number {
 let follow = true;
 let zoomOut = false;
 const ZOOM = { x: 2.62, y: 0.085 };
+const REPLAY = { x: 2.4, y: 0.085 }; // always there: the ball goes back to the very start and the whole machine runs again; placed parts and progress stay
 const ZROW = (VH - FLOOR) / 2; // overview: two rows of this height
 const ZK = Math.min(ZROW / 1.5, VW / (MW / 2));
 const ZX0 = (VW - (MW / 2) * ZK) / 2;
@@ -72,7 +73,7 @@ const ZX0 = (VW - (MW / 2) * ZK) / 2;
 let unlocked = Math.max(0, Number(localStorage.getItem('gtf-a-unl') ?? 0) || 0);
 let arrived = Math.max(0, Number(localStorage.getItem('gtf-a-arr') ?? 0) || 0);
 const dropT = new Map<Part, number>(); // seconds since a new piece began to fall into the tray
-const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22, wedge: 0.12, ecap: 0.12, gram: 0.11, piston: 0.14, gears: 0.16, bob: 0.13, horn: 0.2, float: 0.14, mirror: 0.22 };
+const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22, wedge: 0.12, ecap: 0.12, gram: 0.11, piston: 0.14, wiper: 0.1, screw: 0.1, gears: 0.16, bob: 0.13, horn: 0.2, float: 0.14, mirror: 0.22 };
 function layoutTray(dt: number): void {
   const centre = camX + VW / 2;
   let view = 0;
@@ -244,6 +245,19 @@ function reset(): void {
   fx.resetFx();
   rebuild();
 }
+function replayAll(): void {
+  mode = 'build';
+  acc = 0;
+  winFx = 0;
+  fx.resetFx();
+  ghosts = [];
+  spawnAt = 0;
+  gateStates = {};
+  localStorage.setItem('gtf-a-gs', JSON.stringify(gateStates));
+  saveGate();
+  camX = camTo = 0;
+  run();
+}
 function run(): void {
   if (mode === 'run') return;
   if (CHAIN) {
@@ -378,8 +392,8 @@ function pick(x: number, y: number): { part: Part; end: number } | null {
       } else if (p.slot) {
         const s = def().slots.find((q) => q.id === p.slot);
         if (s) {
-          cx = s.x;
-          cy = s.y;
+          cx = s.rail ? p.x : s.x;
+          cy = s.rail ? p.y : s.y;
         }
         // a block in the tank is grabbed where it floats
         const fb = p.type === 'float' ? sim.world.bodies.find((b) => b.tag === 'float') : undefined;
@@ -401,6 +415,7 @@ function isRamp(p: Part): boolean {
 function isFree(p: Part): boolean {
   return p.type === 'ball' || p.type === 'dominoes' || p.type === 'pend';
 }
+let railOf: string | null = null; // while a part is dragged along a rail: the rail's slot
 function slides(p: Part): boolean {
   return p.type === 'coil' || p.type === 'fulcrum';
 }
@@ -470,6 +485,10 @@ canvas.addEventListener('pointerdown', (e) => {
     }
   }
   if (ONE) {
+    if (near(x, y, REPLAY, 0.05)) {
+      replayAll();
+      return;
+    }
     if (near(x, y, ZOOM, 0.05)) {
       zoomOut = !zoomOut;
       fx.click(0.4, 1600);
@@ -551,10 +570,13 @@ canvas.addEventListener('pointerdown', (e) => {
       p.y = y;
     }
   } else {
+    const onRail = !!def().slots.find((q) => q.id === p.slot)?.rail;
+    drag = { part: p, kind: 'move', dx: onRail ? x - p.x : 0, dy: onRail ? y - p.y : 0 }; // a part on a rail is slid from where it stands
     p.slot = null;
-    p.x = x;
-    p.y = y;
-    drag = { part: p, kind: 'move', dx: 0, dy: 0 };
+    if (!onRail) {
+      p.x = x;
+      p.y = y;
+    }
   }
   fx.click(0.3, 2500, 0.03);
   rebuild();
@@ -578,7 +600,7 @@ canvas.addEventListener('pointermove', (e) => {
     const h = mode === 'build' ? pick(x, y) : null;
     hover = h?.part ?? null;
     hoverEnd = h?.end ?? 0;
-    const overUi = near(hudX, y, LEVER, 0.15) || LEVELS.some((_, i) => i < NT && near(hudX, y, { x: tokenX(i), y: tokenY(i) }, TOKEN_R)) || near(hudX, y, BELL, 0.05) || (PLANET_ON && near(hudX, y, PLANET, 0.055));
+    const overUi = near(hudX, y, LEVER, 0.15) || LEVELS.some((_, i) => i < NT && near(hudX, y, { x: tokenX(i), y: tokenY(i) }, TOKEN_R)) || near(hudX, y, BELL, 0.05) || (ONE && near(hudX, y, REPLAY, 0.05)) || (ONE && near(hudX, y, ZOOM, 0.05)) || (PLANET_ON && near(hudX, y, PLANET, 0.055));
     canvas!.style.cursor = overUi ? 'pointer' : hover ? (hoverEnd ? 'crosshair' : 'grab') : CHAIN && y > FLOOR ? 'ew-resize' : 'default';
     return;
   }
@@ -590,6 +612,19 @@ canvas.addEventListener('pointermove', (e) => {
   } else if (drag.kind === 'move') {
     p.x = Math.max(0.05, Math.min((def().width ?? VW) - 0.05, x - drag.dx));
     p.y = Math.max(0.05, Math.min(VH - 0.05, y - drag.dy));
+    if (railOf) p.slot = null;
+    railOf = null;
+    for (const s of def().slots) {
+      // near its rail the part runs along it, and the machine is set up with it there: the scale can be read while sliding
+      if (!s.rail || !s.accepts.includes(p.type) || parts().some((q) => q !== p && q.slot === s.id)) continue;
+      const q = railSnap(s, p.x, p.y);
+      if (q.d < 0.12 * fat) {
+        p.x = q.x;
+        p.y = q.y;
+        railOf = s.id;
+        p.slot = s.id;
+      }
+    }
   } else {
     const e2 = rampEnds(p);
     const fxp = drag.kind === 'rotA' ? e2[2] : e2[0];
@@ -618,16 +653,25 @@ function drop(): void {
   } else if (!slides(p)) {
     let best: string | null = null;
     let bd = 0.2;
+    let bx = 0;
+    let by = 0;
     for (const s of def().slots) {
       if (!s.accepts.includes(p.type)) continue;
       if (parts().some((q) => q !== p && q.slot === s.id)) continue;
-      const d = Math.hypot(p.x - s.x, p.y - s.y);
-      if (d < bd) {
-        bd = d;
+      const q = railSnap(s, p.x, p.y);
+      if (q.d < bd) {
+        bd = q.d;
         best = s.id;
+        bx = q.x;
+        by = q.y;
       }
     }
     p.slot = best;
+    if (best && def().slots.find((s) => s.id === best)?.rail) {
+      p.x = bx;
+      p.y = by;
+    }
+    railOf = null;
     if (best) fx.click(0.6, 1800, 0.04);
   }
   if (p.slot && !slides(p) && !hinted) {
@@ -737,16 +781,38 @@ function drawTray(c: Ctx, time: number): void {
   // empty slots
   if (mode === 'build') {
     for (const s of def().slots) {
-      if (parts().some((p) => p.slot === s.id)) continue;
+      if (parts().some((p) => p.slot === s.id)) {
+        const q = s.rail ? parts().find((p) => p.slot === s.id) : undefined;
+        if (s.rail && q && drag?.part !== q) {
+          // a part on its rail can be slid: a small arrowhead on either side of it says so
+          const L = Math.hypot(s.rail[0], s.rail[1]);
+          const ux = s.rail[0] / L;
+          const uy = s.rail[1] / L;
+          const off = q.type === 'bob' ? 0.05 : q.type === 'horn' ? 0.09 : 0.04;
+          c.fillStyle = hover === q ? 'rgba(196,60,40,0.95)' : 'rgba(196,60,40,0.6)';
+          for (const d of [-1, 1]) {
+            const ax = q.x + ux * d * off;
+            const ay = q.y + uy * d * off;
+            c.beginPath();
+            c.moveTo(ax + ux * d * 0.02, ay + uy * d * 0.02);
+            c.lineTo(ax - uy * 0.011, ay + ux * 0.011);
+            c.lineTo(ax + uy * 0.011, ay - ux * 0.011);
+            c.closePath();
+            c.fill();
+          }
+        }
+        continue;
+      }
       const live = drag && s.accepts.includes(drag.part.type);
       c.save();
       c.translate(s.x, s.y);
-      c.rotate(s.a);
+      c.rotate(s.rail ? Math.atan2(s.rail[1], s.rail[0]) : s.a);
       c.setLineDash([0.02, 0.016]);
       c.strokeStyle = live ? COL.red : 'rgba(42,32,25,0.55)';
       c.lineWidth = LW * (live ? 1.4 : 0.9);
       c.beginPath();
-      c.roundRect(-0.11, -0.03, 0.22, 0.06, 0.02);
+      if (s.rail) c.roundRect(-0.03, -0.03, Math.hypot(s.rail[0], s.rail[1]) + 0.06, 0.06, 0.03);
+      else c.roundRect(-0.11, -0.03, 0.22, 0.06, 0.02);
       c.stroke();
       c.setLineDash([]);
       c.restore();
@@ -757,6 +823,7 @@ function drawTray(c: Ctx, time: number): void {
     if (slides(p)) continue;
     const held = drag?.part === p;
     if (p.slot && !(held && !isRamp(p) && !isFree(p))) continue;
+    if (held && railOf) continue; // on its rail the machine draws it in place
     c.save();
     if (held) {
       c.translate(p.x, p.y);
@@ -972,6 +1039,23 @@ function drawHud(c: Ctx, time: number): void {
     }
   }
   if (ONE) {
+    // replay from the very start: an arrow turning back on itself
+    disc(c, REPLAY.x, REPLAY.y, 0.04, '#5d442b');
+    c.beginPath();
+    c.arc(REPLAY.x, REPLAY.y, 0.019, -0.3, Math.PI * 1.45);
+    c.strokeStyle = COL.mustard;
+    c.lineWidth = LW * 1.1;
+    c.lineCap = 'round';
+    c.stroke();
+    c.beginPath();
+    c.moveTo(REPLAY.x + 0.009, REPLAY.y - 0.003);
+    c.lineTo(REPLAY.x + 0.03, REPLAY.y - 0.002);
+    c.lineTo(REPLAY.x + 0.02, REPLAY.y - 0.022);
+    c.closePath();
+    c.fillStyle = COL.mustard;
+    c.fill();
+  }
+  if (ONE) {
     // overview: the whole machine at once
     disc(c, ZOOM.x, ZOOM.y, 0.04, '#5d442b');
     box(c, ZOOM.x - 0.024, ZOOM.y - 0.012, 0.048, 0.024, zoomOut ? COL.mustard : 'rgba(0,0,0,0)', 0.004, LW * 0.7);
@@ -1144,7 +1228,13 @@ function drawStage(c: Ctx, time: number): void {
     drawBackground(c);
     c.restore();
   }
-  for (const [str, x, y, size] of sim.scribbles) {
+  for (const [str, x, y, size, lx, ly] of sim.scribbles) {
+    if (lx !== undefined && ly !== undefined) {
+      // the leader starts under the middle of the note
+      const mx = x + str.length * size * 0.2;
+      line(c, [mx, y + (ly > y ? size * 0.9 : -size * 0.3), lx, ly], 'rgba(84,70,52,0.4)', LW * 0.45);
+      disc(c, lx, ly, 0.005, 'rgba(84,70,52,0.5)', 0);
+    }
     c.save();
     c.translate(x, y);
     c.rotate(-0.04);
@@ -1357,7 +1447,16 @@ function fast(seconds: number): { won: boolean; t: number; probes: Record<string
 function place(id: string, a: number | string, b?: number, ang?: number): void {
   const p = parts().find((q) => q.id === id);
   if (!p) throw new Error('no part ' + id);
-  if (typeof a === 'string') p.slot = a === '' ? null : a;
+  if (typeof a === 'string') {
+    p.slot = a === '' ? null : a;
+    const s = def().slots.find((q) => q.id === a);
+    if (s?.rail) {
+      // on a rail: b is how far along, m
+      const L = Math.hypot(s.rail[0], s.rail[1]);
+      p.x = s.x + (s.rail[0] / L) * (b ?? 0);
+      p.y = s.y + (s.rail[1] / L) * (b ?? 0);
+    }
+  }
   else if (p.type === 'coil') p.y = b ?? p.y;
   else if (p.type === 'fulcrum') p.x = a;
   else {
@@ -1400,6 +1499,7 @@ Object.assign(window, {
       spawnAt = g;
     },
     tokenPos: (i: number) => [tokenX(i), tokenY(i)],
+    replayPos: () => [REPLAY.x, REPLAY.y],
     chain: () => ({ on: CHAIN, intro, cp, active, camX, camTo, stage: levelIdx, mode, stalled: sim.stalled, won: sim.won }),
     goto: setLevel,
     /** test hooks: stand every stage in its solved state; put the camera somewhere */
@@ -1419,7 +1519,15 @@ Object.assign(window, {
     slot: (id: string) => def().slots.find((q) => q.id === id),
     /** build the known solution, except the parts named */
     solve: (skip: string[] = []) => {
-      for (const p of parts()) p.slot = null;
+      const fresh = def().parts(); // parts that stand in the machine from the start go back to where they stood
+      for (const p of parts()) {
+        const f = fresh.find((q) => q.id === p.id);
+        p.slot = f?.slot ?? null;
+        if (f?.slot) {
+          p.x = f.x;
+          p.y = f.y;
+        }
+      }
       for (const [id, a, b, ang] of solution()) if (!skip.includes(id)) place(id, a, b, ang);
       rebuild();
     },
