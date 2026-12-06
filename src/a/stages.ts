@@ -124,7 +124,8 @@ export const FLIGHT = {
   LIP: 1.04, // m from the stage's left edge to the end of the lip
   LIPY: 1.088, // m, the lip's plank
   TOP: 0.88, // m, the plane of the horn's mouth
-  SLOTS: [0.34, 0.42, 0.52], // m beyond the lip: a hoop would land at the first, a ball at the second, a sliding block at the third
+  SLOTS: [0.34, 0.414, 0.52], // m beyond the lip: a hoop would land at the first, a sliding block at the third; the second is where this ball does come down
+  LOSS: 0.017, // of the speed, left in the bend of the ramp (the ball skids a little where the slope changes)
   HALF: 0.0645, // m, half the mouth (to the middle of its walls)
   /** how far beyond the lip a rolling ball is when it has fallen h, after rolling down H from rest */
   range: (H: number, h: number): number => Math.sqrt((10 / 7) * G * H) * Math.sqrt((2 * h) / G),
@@ -183,7 +184,7 @@ addMid({
       felt(xc + HALF, FLIGHT.TOP - 0.012, xc + HALF, 0.845, col);
       felt(xc + HALF, 0.845, 1.66, 0.8, col);
     }
-    S.scribbles.push(['v² = 10/7 · g h', ox + 0.62, 1.4, 0.032], ['x = v t ,  h = ½ g t²', ox + 1.36, 1.2, 0.03]);
+    S.scribbles.push(['v² = 10/7 · g h', ox + 0.62, 1.4, 0.032], ['− 2 % in the bend', ox + 0.86, 1.0, 0.022], ['x = v t ,  h = ½ g t²', ox + 1.36, 1.2, 0.03]);
     let still = 0;
     let y0 = 0;
     let yLip = 0;

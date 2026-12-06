@@ -72,7 +72,7 @@ const ZX0 = (VW - (MW / 2) * ZK) / 2;
 let unlocked = Math.max(0, Number(localStorage.getItem('gtf-a-unl') ?? 0) || 0);
 let arrived = Math.max(0, Number(localStorage.getItem('gtf-a-arr') ?? 0) || 0);
 const dropT = new Map<Part, number>(); // seconds since a new piece began to fall into the tray
-const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22, wedge: 0.12, ecap: 0.12, gears: 0.16, bob: 0.13, horn: 0.2, float: 0.14, mirror: 0.22 };
+const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22, wedge: 0.12, ecap: 0.12, gram: 0.11, gears: 0.16, bob: 0.13, horn: 0.2, float: 0.14, mirror: 0.22 };
 function layoutTray(dt: number): void {
   const centre = camX + VW / 2;
   let view = 0;
@@ -87,6 +87,7 @@ function layoutTray(dt: number): void {
   const width = (p: Part): number => (isRamp(p) ? p.len : (TRAY_W[p.type] ?? 0.2)) + 0.03;
   const total = shown.reduce((a, p) => a + width(p), 0);
   const squeeze = Math.min(1, 1.38 / Math.max(0.01, total)); // many spare parts stand closer together
+  traySq = squeeze;
   let x = camX + 1.16 - (total * squeeze) / 2;
   for (const p of parts()) {
     if (!shown.includes(p)) {
@@ -764,6 +765,7 @@ function drawTray(c: Ctx, time: number): void {
       const idx = parts().indexOf(p);
       const nudge = 0;
       c.translate(p.hx, p.hy + (hover === p ? 0.012 : nudge));
+      if (ONE && traySq < 1) c.scale(Math.max(0.72, traySq), Math.max(0.72, traySq)); // a full tray: the spare parts are drawn a little smaller
     }
     drawPart(c, p.type, p.len);
     c.restore();
@@ -891,22 +893,24 @@ function drawHud(c: Ctx, time: number): void {
     const cur = ONE ? i === SECX.reduce((b, sx, k) => (Math.abs(sx - camX) < Math.abs(SECX[b]! - camX) ? k : b), 0) : i === (CHAIN ? Math.round(camX / VW) : levelIdx);
     const isDone = ONE ? sim.won || i < Math.max(spawnAt, mode === 'run' ? (sim.probes['gate'] ?? 0) : 0) : CHAIN ? i < cp : done.has(i);
     if (ONE) {
-      // a row of candles, one for each stage: lit when the chain has passed it
+      // a row of brass stars, one for each stage: gold when the chain has passed it
       const lit = everWon || sim.won || i < unlocked;
-      if (cur) box(c, x - 0.036, 0.118, 0.072, 0.014, COL.mustard, 0.006, LW * 0.6);
-      box(c, x - 0.022, 0.125, 0.044, 0.012, COL.brass, 0.004, LW * 0.6);
-      box(c, x - 0.011, 0.137, 0.022, 0.07, i % 2 ? '#f3ead2' : '#c44a3a', 0.004, LW * 0.6);
-      line(c, [x, 0.207, x, 0.218], INK, LW * 0.5);
-      if (lit) {
-        const f = 0.026 + 0.003 * Math.sin(time * 5 + i * 1.7);
-        c.beginPath();
-        c.moveTo(x - 0.009, 0.216);
-        c.quadraticCurveTo(x - 0.014, 0.216 + f, x, 0.216 + f * 1.9);
-        c.quadraticCurveTo(x + 0.014, 0.216 + f, x + 0.009, 0.216);
-        c.fillStyle = '#ffb53a';
-        c.fill();
-        disc(c, x, 0.224, 0.005, '#fff3c4', 0);
+      if (cur) box(c, x - 0.036, 0.118, 0.072, 0.012, COL.mustard, 0.006, LW * 0.6);
+      c.save();
+      c.translate(x, 0.185);
+      c.rotate(lit ? 0.08 * Math.sin(time * 1.3 + i) : 0);
+      c.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const rr = k % 2 ? 0.018 : 0.042;
+        c.lineTo(Math.sin((k * Math.PI) / 5) * rr, Math.cos((k * Math.PI) / 5) * rr);
       }
+      c.closePath();
+      c.fillStyle = lit ? '#ffd35a' : '#8a7458';
+      c.fill();
+      c.strokeStyle = INK;
+      c.lineWidth = LW * 0.7;
+      c.stroke();
+      c.restore();
       if (i === (mode === 'run' ? (sim.probes['stage'] ?? 0) : -1) && !sim.won) disc(c, x, 0.105, 0.006, COL.red, 0);
       continue;
     }
@@ -1017,10 +1021,13 @@ function drawHud(c: Ctx, time: number): void {
 
 /** where the ghost hand takes each part of the machine (a solution that works) */
 const HINT_TO: Record<string, [number, number, number]> = { ramp: [0.72, 1.44, -0.28], tramp: [2.25, 0.45, 0], bar: [3.9, 1.45, 0], p1: [5.3, 1.5, 0], p2: [5.3, 1.54, 0] };
+let traySq = 1;
+let hintOn = false; // the arrow is on the screen (for the tests)
 function drawHint(c: Ctx): void {
   // wordless: a ghost hand drags a part from the tray along a dotted path to its ghost place, until the player has placed one
   hintT += 1 / 60;
-  if (hinted || mode !== 'build' || drag || hintT < (ONE ? 2.5 : 2)) return;
+  hintOn = false;
+  if (hinted || mode !== 'build' || drag || hintT < (ONE ? 1 : 2)) return;
   let loose: Part | undefined;
   let to: [number, number, number] | undefined;
   if (ONE) {
@@ -1037,7 +1044,8 @@ function drawHint(c: Ctx): void {
     to = [0.9, 1.2, -0.5];
   }
   if (!loose || !to) return;
-  const k = ((hintT - 2) * 0.18) % 1; // one slow pass every five or six seconds
+  hintOn = true;
+  const k = ((hintT - (ONE ? 1 : 2)) * 0.18) % 1; // one slow pass every five or six seconds
   const e0 = Math.max(0, Math.min(1, (k - 0.05) / 0.5));
   const e = e0 * e0 * (3 - 2 * e0);
   const [tx, ty, ta] = to;
@@ -1328,7 +1336,8 @@ if (ONE) {
   spawnAt = clamp(Number(localStorage.getItem('gtf-a-gate') ?? 0) || 0, 0, SPAWNS.length - 1);
   reset();
   camX = camTo = buildCam();
-  if (spawnAt === 0 && !localStorage.getItem('gtf-a-seen')) {
+  // (no opening pan here: the first thing a new player sees is the ramp in the tray and the arrow to its place)
+  if (!ONE && spawnAt === 0 && !localStorage.getItem('gtf-a-seen')) {
     intro = 1;
     camX = CAM_MAX;
   }
@@ -1416,6 +1425,9 @@ Object.assign(window, {
     },
     solution: () => solution(),
     stages: () => ({ x: STAGE_X, last: lastGate(), n: stageCount(), MW, names: stageNames() }),
+    hint: () => ({ on: hintOn, t: hintT }),
+    audio: () => fx.audioState(),
+    audioTest: () => fx.renderEffects(),
     one: () => ({ on: ONE, ranFrom, unlocked, arrived, spawnAt, gate: sim.probes['gate'] ?? 0, camX, camTo, mode, intro, zoomOut, won: sim.won, stalled: sim.stalled, t: sim.t }),
   },
 });

@@ -42,7 +42,7 @@ function lay(): { T: number; names: string[]; ox: number[] } {
     ox.push(x);
     x += m.w;
   }
-  laid = { T: x - X_MID, names: ['GRAVITY', 'ENERGY', 'ELECTRICITY', ...MIDS.map((m) => m.name), 'LEVER', 'RESONANCE', 'FIRE', 'HEAT', 'GEARS', 'DELAY'], ox };
+  laid = { T: x - X_MID, names: ['GRAVITY', 'ENERGY', 'ELECTRICITY', ...MIDS.map((m) => m.name), 'LEVER', 'RESONANCE', 'FIRE', 'PRESSURE', 'HEAT', 'GEARS', 'DELAY'], ox };
   return laid;
 }
 /** index of a stage by its name */
@@ -57,7 +57,7 @@ export function stageCount(): number {
 }
 /** m of wall */
 export function machineWidth(): number {
-  return 6.95 + GAP + lay().T;
+  return 6.95 + GAP + G2 + lay().T;
 }
 /** the last gate the ball itself passes; after it the chain goes on through cord, fire and heat */
 export function lastGate(): number {
@@ -71,9 +71,9 @@ export function spawns(): [number, number][] {
 /** where on the wall each stage's parts go */
 export function stageX(): number[] {
   const L = lay();
-  return [0.8, 2.2, 3.9, ...MIDS.map((m, k) => L.ox[k]! + m.at), 4.86 + L.T, 5.6 + L.T, 5.3 + GAP + L.T, 6.1 + GAP + L.T, 6.0 + GAP + L.T, 6.45 + GAP + L.T];
+  return [0.8, 2.2, 3.9, ...MIDS.map((m, k) => L.ox[k]! + m.at), 4.86 + L.T, 5.6 + L.T, 5.3 + GAP + L.T, 6.16 + GAP + L.T, 6.1 + GAP + G2 + L.T, 6.0 + GAP + G2 + L.T, 6.45 + GAP + G2 + L.T];
 }
-const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', fulc: 'LEVER', penA: 'RESONANCE', penB: 'RESONANCE', penC: 'RESONANCE', bar: 'ELECTRICITY', bulb: 'ELECTRICITY', res: 'ELECTRICITY', p1: 'FIRE', p2: 'FIRE', p3: 'FIRE', sA: 'HEAT', sB: 'HEAT', gA: 'GEARS', gB: 'GEARS', gC: 'GEARS', cA: 'DELAY', cB: 'DELAY', cC: 'DELAY' };
+const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', fulc: 'LEVER', penA: 'RESONANCE', penB: 'RESONANCE', penC: 'RESONANCE', bar: 'ELECTRICITY', bulb: 'ELECTRICITY', res: 'ELECTRICITY', p1: 'FIRE', p2: 'FIRE', p3: 'FIRE', sA: 'HEAT', sB: 'HEAT', wA: 'PRESSURE', wB: 'PRESSURE', wC: 'PRESSURE', gA: 'GEARS', gB: 'GEARS', gC: 'GEARS', cA: 'DELAY', cB: 'DELAY', cC: 'DELAY' };
 /** the stage a part belongs to */
 export function stageOfPart(p: Part): number {
   const own = PART_STAGE[p.id];
@@ -88,10 +88,10 @@ export function gateOfPart(p: Part): number {
 /** one build of the whole machine that boxes the toy (for the tests, and for the first hint) */
 export function solution(): Placement[] {
   const L = lay();
-  return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['res', 's'], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['fulc', 'f2'], ['penB', 'pen'], ['p1', 'h1'], ['p2', 'h2'], ['sA', 'b'], ['gB', 'gs'], ['cB', 'cs']];
+  return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['res', 's'], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['fulc', 'f2'], ['penB', 'pen'], ['p1', 'h1'], ['p2', 'h2'], ['wB', 'ws'], ['sA', 'b'], ['gB', 'gs'], ['cB', 'cs']];
 }
 export function machineParts(): Part[] {
-  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), mkPart('bar', 'bar', 0, 0), mkPart('bulb', 'bulb', 0, 0), mkPart('res', 'res', 0, 0, 0.6), ...MIDS.flatMap((m) => m.parts()), mkPart('fulc', 'wedge', 0, 0), mkPart('penA', 'bob', 0, 0, 0.12), mkPart('penB', 'bob', 0, 0, 0.25), mkPart('penC', 'bob', 0, 0, 0.5), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13), mkPart('gA', 'gears', 0, 0, 1 / 3), mkPart('gB', 'gears', 0, 0, 1), mkPart('gC', 'gears', 0, 0, 3), mkPart('cA', 'ecap', 0, 0, 100), mkPart('cB', 'ecap', 0, 0, 330), mkPart('cC', 'ecap', 0, 0, 1000)];
+  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), mkPart('bar', 'bar', 0, 0), mkPart('bulb', 'bulb', 0, 0), mkPart('res', 'res', 0, 0, 0.6), ...MIDS.flatMap((m) => m.parts()), mkPart('fulc', 'wedge', 0, 0), mkPart('penA', 'bob', 0, 0, 0.12), mkPart('penB', 'bob', 0, 0, 0.25), mkPart('penC', 'bob', 0, 0, 0.5), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13), mkPart('wA', 'gram', 0, 0, 40), mkPart('wB', 'gram', 0, 0, 80), mkPart('wC', 'gram', 0, 0, 160), mkPart('gA', 'gears', 0, 0, 1 / 3), mkPart('gB', 'gears', 0, 0, 1), mkPart('gC', 'gears', 0, 0, 3), mkPart('cA', 'ecap', 0, 0, 100), mkPart('cB', 'ecap', 0, 0, 330), mkPart('cC', 'ecap', 0, 0, 1000)];
 }
 let slotCache: Slot[] | null = null;
 export function machineSlots(): Slot[] {
@@ -102,10 +102,11 @@ export function machineSlots(): Slot[] {
     ...LEVER.D1.map((d, i): Slot => ({ id: 'f' + (i + 1), x: 4.647 + L.T + d * Math.cos(LEVER.TILT), y: 1.08 - d * Math.sin(LEVER.TILT) - 0.035, a: 0, accepts: ['wedge'] })),
     { id: 'pen', x: 5.68 + L.T, y: 1.4, a: 0, accepts: ['bob'] },
     { id: 'h1', x: 5.3 + GAP + L.T, y: 1.5, a: 0, accepts: ['plate'] },
-    { id: 'gs', x: 5.95 + GAP + L.T, y: 0.8, a: 0, accepts: ['gears'] },
-    { id: 'cs', x: 6.68 + GAP + L.T, y: 1.02, a: 0, accepts: ['ecap'] },
+    { id: 'ws', x: 6.06 + GAP + L.T, y: 1.41, a: 0, accepts: ['gram'] },
+    { id: 'gs', x: 5.95 + GAP + G2 + L.T, y: 0.8, a: 0, accepts: ['gears'] },
+    { id: 'cs', x: 6.68 + GAP + G2 + L.T, y: 1.02, a: 0, accepts: ['ecap'] },
     { id: 'h2', x: 5.3 + GAP + L.T, y: 1.54, a: 0, accepts: ['plate'] },
-    { id: 'b', x: 6.07 + GAP + L.T, y: 1.45, a: 0, accepts: ['strip', 'stripR'] },
+    { id: 'b', x: 6.07 + GAP + G2 + L.T, y: 1.45, a: 0, accepts: ['strip', 'stripR'] },
   ];
   return slotCache;
 }
@@ -130,13 +131,38 @@ export const LEVER = {
 };
 /** m of wall between the lever and the fire piston, where the pendulum hangs */
 const GAP = 0.9;
+/** m of wall between the hanukkiah and the hearth, where the U-tube stands */
+const G2 = 0.62;
+/** pressure: a weight on the piston of one arm of a U-tube pushes the water up the other, m g / A = ρ g h; a magnet on a float there has to come to rest at a reed switch */
+export const PRESS = {
+  A: 1e-3, // m², each arm
+  RHO: 1000,
+  LC: 0.5, // m of water in the tube
+  MP: 0.05, // kg, piston and float
+  ZETA: 0.5, // damping of the column
+  DROP: 0.03, // m the weight falls when its thread burns
+  REED: 0.04, // m above the resting level
+  BAND: 0.01, // m either way within which the reed closes
+  HOLD: 0.5, // s it has to stay closed
+  RIM: 0.06, // m above the resting level: the open arm ends there
+  /** m the far level rises under a weight of m kg */
+  rise: (m: number): number => m / (2 * PRESS.RHO * PRESS.A),
+  /** one step of the column: x is the rise of the far level */
+  step: (x: number, v: number, m: number, dt: number): [number, number] => {
+    const M = PRESS.RHO * PRESS.A * PRESS.LC + PRESS.MP + m;
+    const k = 2 * PRESS.RHO * G * PRESS.A;
+    const c = 2 * PRESS.ZETA * Math.sqrt(k * M);
+    const nv = v + (dt * (m * G - k * x - c * v)) / M;
+    return [x + dt * nv, nv];
+  },
+};
 /** the delay: the strip closes a contact; the cart with the box starts, and a capacitor charges through a resistor until the relay of the claw pulls */
 export const DELAY = {
   V0: 9, // V
   R: 10e3, // Ω
   K: 1 - 1 / Math.E, // the relay pulls at this part of V0: after exactly one R·C
   V: 0.1, // m/s of the cart with gears 1 : 1: the clockwork turns once a second, the belt's drum winds 10 cm a turn
-  X0: 5.88 + GAP, // m (+T), where the cart starts; the claw hangs 37 cm further
+  X0: 5.88 + GAP + G2, // m (+T), where the cart starts; the claw hangs 37 cm further
   RUN: 0.76, // m to the buffer
   W: 0.15,
   H: 0.2,
@@ -175,6 +201,30 @@ function drawGear(c: Ctx, x: number, y: number, n: number, ang: number, fill: st
   disc(c, x, y, Math.max(0.014, r * 0.45), COL.paper, LW * 0.5);
   disc(c, x + Math.cos(ang) * r * 0.7, y + Math.sin(ang) * r * 0.7, 0.004, INK, 0);
 }
+/** the cart's drive: a mainspring turns the first gear against a fly-fan governor; the second gear's drum winds the belt of the cart */
+export const GEAR = {
+  TAU: 0.1, // N m, the mainspring
+  I1: 2e-4, // kg m², spring barrel and first gear
+  I2: 1e-4, // kg m², second gear and drum
+  M: 0.5, // kg, cart and box
+  F: 0.5 * 0.01 * 9.81, // N, rolling resistance of the cart
+  RB: 0.1 / (2 * Math.PI), // m, the drum: 10 cm of belt a turn
+  /** N m s, the fan: set so that with 24 : 24 the first gear settles at one turn a second */
+  get C(): number {
+    return (GEAR.TAU - GEAR.F * GEAR.RB) / (2 * Math.PI);
+  },
+  /** inertia of the whole train seen from the first gear, for n turns of the second per turn of the first */
+  inertia: (n: number): number => GEAR.I1 + n * n * (GEAR.I2 + GEAR.M * GEAR.RB * GEAR.RB),
+  /** rad/s the first gear settles at */
+  settle: (n: number): number => (GEAR.TAU - n * GEAR.F * GEAR.RB) / GEAR.C,
+  /** one step of the first gear's angular velocity */
+  step: (w: number, n: number, dt: number): number => w + (dt * (GEAR.TAU - GEAR.C * w - n * GEAR.F * GEAR.RB)) / GEAR.inertia(n),
+  /** m the cart has gone t seconds after the start */
+  way: (n: number, t: number): number => {
+    const tc = GEAR.inertia(n) / GEAR.C;
+    return GEAR.settle(n) * n * GEAR.RB * (t - tc * (1 - Math.exp(-t / tc)));
+  },
+};
 export const LIFT = { U: 9, R_BAT: 0.5, R_MOT: 2, I_FUSE: 3, R_OK: 0.6 };
 const KM = 25; // N per A at the lift's rope = V per (m/s): motor constant over the drum radius
 
@@ -317,16 +367,31 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   let om = 0;
   let swing = 0;
   let knocked = false;
-  const claw = S.claw(6.25 + GAP + T, 1.2, 'bear');
+  const claw = S.claw(6.25 + GAP + G2 + T, 1.2, 'bear');
   let burn = -1; // -1: candle not lit; then 0..1: how warm the strip is
   // ---- heat: the fuse lights a candle under a bimetal strip; brass grows more than steel, so the strip curls towards its steel side
   const strip = parts.find((p) => p.slot === 'b');
-  const SX = 5.9 + GAP + T; // clamp of the strip
+  const SX = 5.9 + GAP + G2 + T; // clamp of the strip
   const SY = 1.45;
   const SL = 0.35;
   const bend = (): number => (strip ? (strip.type === 'strip' ? -1 : 1) * STRIP.tip(STRIP.DT * Math.max(0, burn)) : 0); // of the tip, m; brass on top: down
   let dropped = false;
   let rung = false;
+  // ---- the hanukkiah: the fuse lights the shamash; the flame goes from wick to wick, and the last candle's flame burns the thread that holds the hearth's shutter
+  const HX = 5.63 + GAP + T; // the shamash
+  const HAN = { STEP: 0.22, THREAD: 0.45 }; // s from one wick to the next; s for the flame to burn through the thread
+  let hanAt = -1;
+  let hanDone = false;
+  const gram = parts.find((p) => p.slot === 'ws');
+  const UX = 5.86 + GAP + T; // the left edge of the U-tube's bay
+  let ux = 0; // m the far level has risen
+  let uv = 0;
+  let uT = 0;
+  let landed = false;
+  let spilled = false;
+  let reedT = 0;
+  const lit = (k: number): boolean => hanAt >= 0 && S.t - hanAt >= Math.abs(k) * HAN.STEP; // k = -4..4, 0 is the shamash
+  const threadGone = (): boolean => hanAt >= 0 && S.t - hanAt >= 4 * HAN.STEP + HAN.THREAD;
   // ---- fire: the hammer falls on the fire piston; the tinder lights the fuse
   const fire = fireModule(S, {
     X: 5.3 + GAP + T,
@@ -336,16 +401,17 @@ export function buildMachine(S: Sim, parts: Part[]): void {
     held: true,
     thermo: [5.64 + GAP + T, 0.62, 0.1],
     plot: [4.6 + T, 0.5, 0.36, 0.24],
-    fuse: [5.52 + GAP + T, 0.36, 5.82 + GAP + T, 0.36, 5.82 + GAP + T, 1.3, 6.0 + GAP + T, 1.3, 6.0 + GAP + T, 1.34],
+    fuse: [5.52 + GAP + T, 0.36, 5.84 + GAP + T, 0.36, 5.84 + GAP + T, 1.44, HX, 1.44, HX, 1.385],
     onFuseEnd: () => {
-      burn = 0;
-      S.probes['stage'] = LEVER_G + 3;
+      hanAt = S.t; // the shamash is lit
+      S.probes['stage'] = LEVER_G + 3; // the hanukkiah burns: the weights of the U-tube come to the tray
     },
   });
   // ---- delay: the box rides a clockwork cart; the claw opens one R·C after the strip has closed the contact
   const cap = parts.find((p) => p.slot === 'cs');
   const gear = parts.find((p) => p.slot === 'gs');
-  let turn = 0; // turns of the clockwork's gear
+  let turn = 0; // turns of the first gear
+  let gw = 0; // rad/s of the first gear
   const cart = S.slider(DELAY.X0 + T, FLOOR, 1, 0, 0, 40);
   cart.add(-DELAY.W, 0.012, -DELAY.W, DELAY.H, 0.01);
   cart.add(DELAY.W, 0.012, DELAY.W, DELAY.H, 0.01);
@@ -355,12 +421,12 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   cart.tag = 'box';
   cart.mu = 0.3;
   const cartX = (): number => DELAY.X0 + T + cart.s;
-  S.boxX = 6.25 + GAP + T;
+  S.boxX = 6.25 + GAP + G2 + T;
   let contact = -1; // when the strip closed it
   let vc = 0; // V on the capacitor
   let inBox = 0;
   let lid = 0;
-  S.scribbles.push(['a = 5/7 · g · sin θ', 0.6, 1.72, 0.036], ['m g h = ½ m v² + ½ I ω²', 1.75, 1.45, 0.036], ['P = U · I = m g v', 3.1, 1.66, 0.036], ['F₁ d₁ = F₂ d₂', 4.97 + T, 1.27, 0.032], ['T = 2π √(L / g)', 5.68 + T, 0.78, 0.032], ['V = V₀ (1 − e^(−t / RC))', 6.56 + GAP + T, 0.7, 0.026], ['T · V ^ (γ−1) = const', 5.5 + GAP + T, 1.74, 0.034], ['α brass > α steel', 6.38 + GAP + T, 1.6, 0.03]);
+  S.scribbles.push(['a = 5/7 · g · sin θ', 0.6, 1.72, 0.036], ['m g h = ½ m v² + ½ I ω²', 1.75, 1.45, 0.036], ['P = U · I = m g v', 3.1, 1.66, 0.036], ['F₁ d₁ = F₂ d₂', 4.97 + T, 1.27, 0.032], ['T = 2π √(L / g)', 5.68 + T, 0.78, 0.032], ['m g / A = ρ g h', 6.17 + GAP + T, 1.63, 0.03], ['V = V₀ (1 − e^(−t / RC))', 6.56 + GAP + G2 + T, 0.7, 0.026], ['T · V ^ (γ−1) = const', 5.5 + GAP + T, 1.74, 0.034], ['α brass > α steel', 6.38 + GAP + G2 + T, 1.6, 0.03]);
   S.probes['gate'] = spawn;
   S.probes['stage'] = spawn; // the furthest stage the chain has reached: its parts come to the tray
 
@@ -444,6 +510,44 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       if (mot.i > 0.3 && lift.s < lift.smax - 0.002 && Math.abs(lift.sv) > 0.004) S.keepAlive();
       if (fil && closed && fil.T < 1500 && !melted) S.keepAlive(); // the lamp is still warming up
       if (!S.quiet) fx.setHum(40 + Math.abs(lift.sv) * 300, Math.min(0.1, Math.abs(mot.i) * 0.04 * (lift.s < lift.smax - 0.002 ? 1 : 0)));
+      if (hanAt >= 0 && !hanDone) {
+        S.keepAlive();
+        if (threadGone() && !S.probes['thread']) {
+          S.probes['thread'] = S.t;
+          S.probes['tThread'] = S.t - hanAt;
+        }
+        const since = S.t - hanAt - 4 * HAN.STEP - HAN.THREAD; // s since the thread burnt through
+        const fallT = Math.sqrt((2 * PRESS.DROP) / G);
+        if (gram && since >= 0) {
+          const m = gram.len / 1000;
+          if (!landed && since >= fallT) {
+            // the weight lands on the piston and stays: its momentum goes into the whole column
+            landed = true;
+            uv = (m * G * fallT) / (PRESS.RHO * PRESS.A * PRESS.LC + PRESS.MP + m);
+            if (!S.quiet) fx.click(0.5, 300, 0.05);
+          }
+          if (landed) {
+            [ux, uv] = PRESS.step(ux, uv, m, dt);
+            if (ux > PRESS.RIM) {
+              // over the rim of the open arm: the water runs out
+              ux = PRESS.RIM;
+              uv = Math.min(uv, 0);
+              if (!spilled) S.probes['spill'] = S.t;
+              spilled = true;
+            }
+            uT += dt;
+            S.probes['uRise'] = ux;
+            reedT = Math.abs(ux - PRESS.REED) < PRESS.BAND ? reedT + dt : 0;
+            if (reedT > PRESS.HOLD && burn < 0) {
+              burn = 0; // the reed has closed: the glow wire lights the log under the strip
+              S.probes['reed'] = S.t;
+              S.probes['stage'] = LEVER_G + 4;
+              if (!S.quiet) fx.tone(880, 0.1, 'square', 0.05);
+            }
+          }
+        }
+        if (!(since < 0 || (gram && (!landed || uT < 2.5)))) hanDone = true;
+      }
       if (burn >= 0 && burn < 1) {
         // the strip warms towards the flame's temperature
         burn += (dt * (1.02 - burn)) / 0.7;
@@ -455,7 +559,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           contact = S.t;
           S.probes['contact'] = S.t;
           S.probes['dTdrop'] = STRIP.DT * burn; // K above the room when the contact closed
-          S.probes['stage'] = LEVER_G + (gear ? 5 : 4); // with gears the cart runs, and the capacitors come
+          S.probes['stage'] = LEVER_G + (gear ? 6 : 5); // with gears the cart runs, and the capacitors come
           if (!S.quiet) fx.tone(660, 0.08, 'square', 0.05);
         }
       }
@@ -464,12 +568,14 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         // the clockwork runs while there is something to wait for: the claw, or for 3 s
         const wait = dropped ? S.t - (S.probes['dropped'] ?? 0) < 1.5 : cap ? true : S.t - contact < 3;
         const stop = S.won || !gear || !wait || cart.s >= cart.smax - 1e-4;
-        cart.sv = stop ? 0 : DELAY.V * gear.len;
-        cart.frozen = stop;
-        if (!stop) {
-          turn += dt;
+        if (stop) gw = 0;
+        else {
+          gw = GEAR.step(gw, gear.len, dt);
+          turn += (gw * dt) / (2 * Math.PI);
           S.keepAlive();
         }
+        cart.sv = stop ? 0 : gw * gear.len * GEAR.RB;
+        cart.frozen = stop;
         if (cap && !dropped) {
           vc += (dt * (DELAY.V0 - vc)) / (DELAY.R * cap.len * 1e-6);
           S.keepAlive();
@@ -497,10 +603,10 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       sign(c, 3.9, 0.8, 'ELECTRICITY');
       MIDS.forEach((m, k) => sign(c, L.ox[k]! + (m.signX ?? m.at), m.signY, m.name));
       sign(c, 4.9 + T, 1.4, 'LEVER');
-      sign(c, 5.98 + GAP + T, 1.0, 'FIRE');
-      sign(c, 6.08 + GAP + T, 1.66, 'HEAT');
-      sign(c, 6.72 + GAP + T, 1.52, 'DELAY');
-      sign(c, 5.95 + GAP + T, 0.655, 'GEARS');
+      sign(c, 5.98 + GAP + G2 + T, 1.0, 'FIRE');
+      sign(c, 6.08 + GAP + G2 + T, 1.66, 'HEAT');
+      sign(c, 6.72 + GAP + G2 + T, 1.52, 'DELAY');
+      sign(c, 5.95 + GAP + G2 + T, 0.655, 'GEARS');
       {
         // the ruler of the cart, and the plumb line of the claw
         const RY = 0.56;
@@ -512,11 +618,11 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         }
         {
           // the clockwork's gear turns once a second; its partner carries the drum of the cart's belt
-          const AX = 5.89 + GAP + T;
-          const BX = 6.01 + GAP + T;
+          const AX = 5.89 + GAP + G2 + T;
+          const BX = 6.01 + GAP + G2 + T;
           const GY = 0.8;
-          line(c, [BX, GY, 5.76 + GAP + T, FLOOR + 0.02, DELAY.X0 + T + DELAY.RUN + 0.2, FLOOR + 0.02], '#5a4630', LW * 0.6);
-          disc(c, 5.76 + GAP + T, FLOOR + 0.02, 0.01, COL.brass, LW * 0.5);
+          line(c, [BX, GY, 5.76 + GAP + G2 + T, FLOOR + 0.02, DELAY.X0 + T + DELAY.RUN + 0.2, FLOOR + 0.02], '#5a4630', LW * 0.6);
+          disc(c, 5.76 + GAP + G2 + T, FLOOR + 0.02, 0.01, COL.brass, LW * 0.5);
           disc(c, DELAY.X0 + T + DELAY.RUN + 0.2, FLOOR + 0.02, 0.01, COL.brass, LW * 0.5);
           if (gear) {
             const n1 = Math.round((48 * gear.len) / (1 + gear.len));
@@ -528,17 +634,17 @@ export function buildMachine(S: Sim, parts: Part[]): void {
             disc(c, AX, GY, 0.012, COL.brass, LW * 0.6);
             disc(c, BX, GY, 0.016, '#aab3b8', LW * 0.6);
           }
-          text(c, '1 turn / s', AX - 0.02, GY + 0.115, 0.02, 'rgba(42,32,25,0.75)');
+          text(c, 'spring + fan: 1 turn / s', AX - 0.02, GY + 0.115, 0.02, 'rgba(42,32,25,0.75)');
           text(c, '10 cm / turn', BX + 0.105, GY + 0.03, 0.02, 'rgba(42,32,25,0.75)', 'left');
         }
         c.save();
         c.setLineDash([0.008, 0.012]);
-        line(c, [6.25 + GAP + T, 0.98, 6.25 + GAP + T, RY + 0.06], 'rgba(42,32,25,0.4)', LW * 0.5);
+        line(c, [6.25 + GAP + G2 + T, 0.98, 6.25 + GAP + G2 + T, RY + 0.06], 'rgba(42,32,25,0.4)', LW * 0.5);
         c.restore();
         c.beginPath();
-        c.moveTo(6.25 + GAP + T, RY - 0.004);
-        c.lineTo(6.262 + GAP + T, RY - 0.028);
-        c.lineTo(6.238 + GAP + T, RY - 0.028);
+        c.moveTo(6.25 + GAP + G2 + T, RY - 0.004);
+        c.lineTo(6.262 + GAP + G2 + T, RY - 0.028);
+        c.lineTo(6.238 + GAP + G2 + T, RY - 0.028);
         c.closePath();
         c.fillStyle = COL.red;
         c.fill();
@@ -550,30 +656,30 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         // the circuit: contact, 10 kΩ, the capacitor, 9 V; a voltmeter across the capacitor works the relay of the claw
         const cu = '#b5653a';
         const live = contact >= 0;
-        line(c, [6.275 + GAP + T, 1.4, 6.36 + GAP + T, 1.4, 6.36 + GAP + T, 1.2, 6.68 + GAP + T, 1.2, 6.68 + GAP + T, 1.075], cu, LW * 0.8);
-        line(c, [6.68 + GAP + T, 0.965, 6.68 + GAP + T, 0.84, 6.33 + GAP + T, 0.84, 6.33 + GAP + T, 1.372, 6.275 + GAP + T, 1.372], cu, LW * 0.8);
-        line(c, [6.245 + GAP + T, 1.4, 6.285 + GAP + T, 1.4], INK, LW * 1.3);
-        line(c, [6.245 + GAP + T, live ? 1.394 : 1.372, 6.285 + GAP + T, live ? 1.394 : 1.372], INK, LW * 1.3);
-        box(c, 6.46 + GAP + T, 1.182, 0.1, 0.036, '#e9dcc0', 0.008, LW * 0.7);
-        text(c, '10 kΩ', 6.51 + GAP + T, 1.199, 0.02, INK);
-        drawBattery(c, 6.5 + GAP + T, 0.84);
+        line(c, [6.275 + GAP + G2 + T, 1.4, 6.36 + GAP + G2 + T, 1.4, 6.36 + GAP + G2 + T, 1.2, 6.68 + GAP + G2 + T, 1.2, 6.68 + GAP + G2 + T, 1.075], cu, LW * 0.8);
+        line(c, [6.68 + GAP + G2 + T, 0.965, 6.68 + GAP + G2 + T, 0.84, 6.33 + GAP + G2 + T, 0.84, 6.33 + GAP + G2 + T, 1.372, 6.275 + GAP + G2 + T, 1.372], cu, LW * 0.8);
+        line(c, [6.245 + GAP + G2 + T, 1.4, 6.285 + GAP + G2 + T, 1.4], INK, LW * 1.3);
+        line(c, [6.245 + GAP + G2 + T, live ? 1.394 : 1.372, 6.285 + GAP + G2 + T, live ? 1.394 : 1.372], INK, LW * 1.3);
+        box(c, 6.46 + GAP + G2 + T, 1.182, 0.1, 0.036, '#e9dcc0', 0.008, LW * 0.7);
+        text(c, '10 kΩ', 6.51 + GAP + G2 + T, 1.199, 0.02, INK);
+        drawBattery(c, 6.5 + GAP + G2 + T, 0.84);
         if (!cap) {
-          line(c, [6.665 + GAP + T, 1.075, 6.695 + GAP + T, 1.075], INK, LW);
-          line(c, [6.665 + GAP + T, 0.965, 6.695 + GAP + T, 0.965], INK, LW);
+          line(c, [6.665 + GAP + G2 + T, 1.075, 6.695 + GAP + G2 + T, 1.075], INK, LW);
+          line(c, [6.665 + GAP + G2 + T, 0.965, 6.695 + GAP + G2 + T, 0.965], INK, LW);
         } else {
-          line(c, [6.68 + GAP + T, 1.075, 6.68 + GAP + T, 0.965], cu, LW * 0.8);
+          line(c, [6.68 + GAP + G2 + T, 1.075, 6.68 + GAP + G2 + T, 0.965], cu, LW * 0.8);
           c.save();
-          c.translate(6.68 + GAP + T, 1.02);
+          c.translate(6.68 + GAP + G2 + T, 1.02);
           drawPart(c, 'ecap', cap.len);
           c.restore();
         }
-        line(c, [6.68 + GAP + T, 1.13, 6.82 + GAP + T, 1.13, 6.82 + GAP + T, 1.095], cu, LW * 0.5);
-        line(c, [6.68 + GAP + T, 0.9, 6.82 + GAP + T, 0.9, 6.82 + GAP + T, 0.945], cu, LW * 0.5);
-        dial(c, 6.82 + GAP + T, 1.02, 0.075, vc, 0, 9, 'V', { ticks: [0, 3, 6, 9], mark: DELAY.K * DELAY.V0 });
+        line(c, [6.68 + GAP + G2 + T, 1.13, 6.82 + GAP + G2 + T, 1.13, 6.82 + GAP + G2 + T, 1.095], cu, LW * 0.5);
+        line(c, [6.68 + GAP + G2 + T, 0.9, 6.82 + GAP + G2 + T, 0.9, 6.82 + GAP + G2 + T, 0.945], cu, LW * 0.5);
+        dial(c, 6.82 + GAP + G2 + T, 1.02, 0.075, vc, 0, 9, 'V', { ticks: [0, 3, 6, 9], mark: DELAY.K * DELAY.V0 });
         // the relay's line to the claw
         c.save();
         c.setLineDash([0.012, 0.012]);
-        line(c, [6.82 + GAP + T, 1.095, 6.82 + GAP + T, 1.62, 6.29 + GAP + T, 1.62], dropped ? COL.red : 'rgba(42,32,25,0.45)', LW * 0.6);
+        line(c, [6.82 + GAP + G2 + T, 1.095, 6.82 + GAP + G2 + T, 1.62, 6.29 + GAP + G2 + T, 1.62], dropped ? COL.red : 'rgba(42,32,25,0.45)', LW * 0.6);
         c.restore();
       }
       {
@@ -615,13 +721,14 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         disc(c, 5.16 + T, 1.72, 0.012, COL.brass, LW * 0.5);
         disc(c, WX, 1.72, 0.012, COL.brass, LW * 0.5);
         // the crank: one turn a second, and its rod to the sliding support
-        const px = RX + pivot * 4; // drawn four times as large as it is, to be seen
+        const px = RX + pivot; // at its true size: 1 cm each way
         line(c, [RX - 0.16, RY, RX + 0.16, RY], '#59636b', LW * 2.2);
         line(c, [RX - 0.16, RY, RX + 0.16, RY], '#aab3b8', LW * 0.9);
         disc(c, WX, RY, 0.05, COL.brass, LW * 0.8);
-        disc(c, WX, RY, 0.012, INK, 0);
-        const kx = WX + 0.036 * Math.sin(crankA);
-        const ky = RY + 0.036 * Math.cos(crankA);
+        line(c, [WX, RY, WX + 0.045 * Math.sin(crankA), RY + 0.045 * Math.cos(crankA)], INK, LW * 0.6); // a hand on the wheel shows it turning
+        disc(c, WX, RY, 0.006, INK, 0);
+        const kx = WX + RES.A * Math.sin(crankA); // the crank pin stands 1 cm off the axle
+        const ky = RY + RES.A * Math.cos(crankA);
         line(c, [kx, ky, px - 0.03, RY], '#59636b', LW * 1.2);
         disc(c, kx, ky, 0.008, COL.red, LW * 0.5);
         box(c, px - 0.03, RY - 0.016, 0.06, 0.032, COL.navy, 0.006, LW * 0.7);
@@ -665,16 +772,12 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       }
       {
         // the bell over the box: it rings when the gift is in
-        const bx = 6.52 + GAP + T;
+        const bx = 6.52 + GAP + G2 + T;
         const by = 1.36;
         const since = S.won ? S.t - S.wonAt : -1;
         if (S.won && !rung) {
           rung = true;
-          if (!S.quiet) {
-            fx.tone(1318, 1.6, 'sine', 0.16, 0, 1318);
-            fx.tone(2637, 1.2, 'sine', 0.06, 0.01, 2637);
-            fx.tone(1318, 1.4, 'sine', 0.12, 0.45, 1318);
-          }
+          if (!S.quiet) fx.bell();
         }
         const sw = since >= 0 ? 0.5 * Math.sin(since * 9) * Math.exp(-since * 0.9) : 0;
         line(c, [bx - 0.08, by + 0.12, bx, by + 0.12, bx, by + 0.085], '#59636b', LW * 1.4);
@@ -698,7 +801,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         c.restore();
         // a star on top of the claw's rail
         c.save();
-        c.translate(6.25 + GAP + T, 1.72);
+        c.translate(6.25 + GAP + G2 + T, 1.72);
         c.beginPath();
         for (let k = 0; k < 10; k++) {
           const rr = k % 2 ? 0.02 : 0.048;
@@ -753,22 +856,106 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         // clamp, candle, strip, ring and string
         box(c, SX - 0.05, SY - 0.03, 0.05, 0.06, '#59636b', 0.006, LW * 0.7);
         line(c, [SX - 0.025, SY + 0.03, SX - 0.025, 1.6], '#59636b', LW * 1.4);
+        {
+          // the hanukkiah: eight candles and the shamash, a wick cord from flame to flame
+          const hy = 1.16;
+          line(c, [HX, hy - 0.1, HX, hy], INK, LW * 2.6);
+          line(c, [HX, hy - 0.1, HX, hy], COL.brass, LW * 1.5);
+          box(c, HX - 0.07, hy - 0.115, 0.14, 0.022, COL.brass, 0.006, LW * 0.7);
+          for (let k = 1; k <= 4; k++) {
+            c.beginPath();
+            c.arc(HX, hy + 0.1, 0.045 * k, Math.PI, 2 * Math.PI);
+            c.strokeStyle = INK;
+            c.lineWidth = LW * 2.2;
+            c.stroke();
+            c.strokeStyle = COL.brass;
+            c.lineWidth = LW * 1.2;
+            c.stroke();
+          }
+          for (let k = -4; k <= 4; k++) {
+            const x = HX + k * 0.045;
+            const top = k ? 1.33 : 1.375;
+            if (!k) line(c, [x, hy, x, hy + 0.14], COL.brass, LW * 1.5);
+            box(c, x - 0.009, hy + (k ? 0.1 : 0.14), 0.018, top - hy - (k ? 0.1 : 0.14), k ? (k % 2 ? '#f3ead2' : '#6f9fc8') : '#f3ead2', 0.003, LW * 0.5);
+            line(c, [x, top, x, top + 0.01], INK, LW * 0.4);
+            if (lit(k)) {
+              const f = 0.022 + Math.random() * 0.006;
+              c.beginPath();
+              c.moveTo(x - 0.007, top + 0.008);
+              c.quadraticCurveTo(x - 0.011, top + 0.008 + f, x, top + 0.008 + f * 1.8);
+              c.quadraticCurveTo(x + 0.011, top + 0.008 + f, x + 0.007, top + 0.008);
+              c.fillStyle = '#ffb53a';
+              c.fill();
+            }
+          }
+          // the thread over the last flame holds a weight over the piston of the U-tube
+          const gone = threadGone();
+          const x1 = UX + 0.2;
+          const x2 = UX + 0.42;
+          const Y0 = 1.25; // the resting level
+          const since = hanAt >= 0 ? S.t - hanAt - 4 * HAN.STEP - HAN.THREAD : -1;
+          if (!gone) line(c, [HX + 0.14, 1.52, HX + 0.18, 1.375, x1 - 0.06, 1.56, x1, 1.56, x1, 1.45], lit(4) ? '#c44a3a' : '#8a6a3a', LW * 0.7);
+          else line(c, [x1 - 0.06, 1.56, x1, 1.56, x1, 1.5], '#8a6a3a', LW * 0.7);
+          disc(c, HX + 0.14, 1.52, 0.006, INK, 0);
+          disc(c, x1 - 0.06, 1.56, 0.01, COL.brass, LW * 0.5);
+          disc(c, x1, 1.56, 0.01, COL.brass, LW * 0.5);
+          // water, glass, piston, float
+          const w = 0.02;
+          c.fillStyle = 'rgba(96,156,204,0.55)';
+          c.fillRect(x1 - w, 1.0, 2 * w, Y0 - ux - 1.0);
+          c.fillRect(x2 - w, 1.0, 2 * w, Y0 + ux - 1.0);
+          c.fillRect(x1 - w, 1.0 - 2 * w, x2 - x1 + 2 * w, 2 * w);
+          const glass = 'rgba(42,32,25,0.75)';
+          line(c, [x1 - w, 1.46, x1 - w, 1.0 - 2 * w, x2 + w, 1.0 - 2 * w, x2 + w, Y0 + PRESS.RIM], glass, LW * 0.8);
+          line(c, [x1 + w, 1.46, x1 + w, 1.0, x2 - w, 1.0, x2 - w, Y0 + PRESS.RIM], glass, LW * 0.8);
+          box(c, x1 - w + 0.002, Y0 - ux, 2 * w - 0.004, 0.012, '#59636b', 0.002, LW * 0.5);
+          line(c, [x1, Y0 - ux + 0.012, x1, Y0 - ux + 0.03], '#59636b', LW * 1.2);
+          line(c, [x1 - 0.016, Y0 - ux + 0.03, x1 + 0.016, Y0 - ux + 0.03], '#59636b', LW * 1.4);
+          box(c, x2 - w + 0.003, Y0 + ux - 0.006, 2 * w - 0.006, 0.02, '#e9dcc0', 0.003, LW * 0.5);
+          box(c, x2 - 0.008, Y0 + ux - 0.002, 0.016, 0.006, COL.red, 0, LW * 0.3); // the magnet
+          if (spilled) for (let q = 0; q < 3; q++) disc(c, x2 + w + 0.012 + q * 0.006, Y0 + PRESS.RIM - ((S.t * 0.5 + q * 0.13) % 0.3), 0.005, 'rgba(96,156,204,0.8)', 0);
+          // the weight: on its thread, falling, or on the piston
+          if (gram) {
+            const wy = !gone ? 1.41 : !landed ? 1.41 - 0.5 * G * since * since : Y0 - ux + 0.06;
+            c.save();
+            c.translate(x1, wy);
+            drawPart(c, 'gram', gram.len);
+            c.restore();
+          }
+          // cm marks on the open arm, the reed switch at 4 cm, its wire to the glow wire in the log
+          for (let q = 0; q <= 6; q++) {
+            line(c, [x2 + w + 0.004, Y0 + q * 0.01, x2 + w + (q % 2 ? 0.012 : 0.02), Y0 + q * 0.01], 'rgba(42,32,25,0.6)', LW * 0.4);
+            if (q % 2 === 0) text(c, String(q), x2 + w + 0.034, Y0 + q * 0.01, 0.018, 'rgba(42,32,25,0.75)');
+          }
+          text(c, 'cm', x2 + w + 0.036, Y0 - 0.02, 0.018, 'rgba(42,32,25,0.75)');
+          const on = burn >= 0;
+          const ry = Y0 + PRESS.REED;
+          box(c, x2 - w - 0.05, ry - PRESS.BAND, 0.04, 2 * PRESS.BAND, on ? COL.mustard : '#cfd6da', 0.004, LW * 0.6);
+          line(c, [x2 - w - 0.044, ry, x2 - w - 0.016, ry + (on ? 0 : 0.006)], INK, LW * 0.5);
+          const cu = '#b5653a';
+          line(c, [x2 - w - 0.03, ry + PRESS.BAND, x2 - w - 0.03, 1.5, UX + G2 + 0.09, 1.5, UX + G2 + 0.09, 1.325], cu, LW * 0.6);
+          line(c, [x2 - w - 0.03, ry - PRESS.BAND, x2 - w - 0.03, 1.12, UX + G2 + 0.12, 1.12, UX + G2 + 0.12, 1.262], cu, LW * 0.6);
+          line(c, [UX + 0.52, 1.105, UX + 0.52, 1.135], INK, LW * 1.4); // a cell in the wire
+          line(c, [UX + 0.53, 1.095, UX + 0.53, 1.145], INK, LW * 0.6);
+          text(c, 'A = 10 cm²', (x1 + x2) / 2, 0.925, 0.02, 'rgba(42,32,25,0.75)');
+          sign(c, UX + 0.31, 0.84, 'PRESSURE');
+        }
         // a small Yule log on an iron bracket is the heat under the strip
-        line(c, [5.94 + GAP + T, 1.262, 6.06 + GAP + T, 1.262], '#59636b', LW * 1.4);
-        line(c, [6.0 + GAP + T, 1.262, 6.0 + GAP + T, 1.2], '#59636b', LW * 1.2);
-        box(c, 5.955 + GAP + T, 1.268, 0.09, 0.05, '#7a4a2a', 0.012, LW * 0.7);
-        line(c, [5.975 + GAP + T, 1.283, 6.02 + GAP + T, 1.283], 'rgba(42,32,25,0.4)', LW * 0.4);
-        line(c, [5.985 + GAP + T, 1.3, 6.03 + GAP + T, 1.3], 'rgba(42,32,25,0.4)', LW * 0.4);
-        disc(c, 6.04 + GAP + T, 1.293, 0.022, '#d9b98a', LW * 0.6);
-        disc(c, 6.04 + GAP + T, 1.293, 0.011, 'rgba(0,0,0,0)', LW * 0.4);
-        disc(c, 5.975 + GAP + T, 1.322, 0.007, '#3f7a4c', LW * 0.4);
-        disc(c, 5.987 + GAP + T, 1.326, 0.005, '#c44a3a', LW * 0.3);
+        line(c, [5.94 + GAP + G2 + T, 1.262, 6.06 + GAP + G2 + T, 1.262], '#59636b', LW * 1.4);
+        line(c, [6.0 + GAP + G2 + T, 1.262, 6.0 + GAP + G2 + T, 1.2], '#59636b', LW * 1.2);
+        box(c, 5.955 + GAP + G2 + T, 1.268, 0.09, 0.05, '#7a4a2a', 0.012, LW * 0.7);
+        line(c, [5.975 + GAP + G2 + T, 1.283, 6.02 + GAP + G2 + T, 1.283], 'rgba(42,32,25,0.4)', LW * 0.4);
+        line(c, [5.985 + GAP + G2 + T, 1.3, 6.03 + GAP + G2 + T, 1.3], 'rgba(42,32,25,0.4)', LW * 0.4);
+        disc(c, 6.04 + GAP + G2 + T, 1.293, 0.022, '#d9b98a', LW * 0.6);
+        disc(c, 6.04 + GAP + G2 + T, 1.293, 0.011, 'rgba(0,0,0,0)', LW * 0.4);
+        disc(c, 5.975 + GAP + G2 + T, 1.322, 0.007, '#3f7a4c', LW * 0.4);
+        disc(c, 5.987 + GAP + G2 + T, 1.326, 0.005, '#c44a3a', LW * 0.3);
         if (burn >= 0) {
           const f = 0.03 + Math.random() * 0.01;
           c.beginPath();
-          c.moveTo(5.99 + GAP + T, 1.335);
-          c.quadraticCurveTo(5.985 + GAP + T, 1.335 + f, 6.0 + GAP + T, 1.335 + f * 1.8);
-          c.quadraticCurveTo(6.015 + GAP + T, 1.335 + f, 6.01 + GAP + T, 1.335);
+          c.moveTo(5.99 + GAP + G2 + T, 1.335);
+          c.quadraticCurveTo(5.985 + GAP + G2 + T, 1.335 + f, 6.0 + GAP + G2 + T, 1.335 + f * 1.8);
+          c.quadraticCurveTo(6.015 + GAP + G2 + T, 1.335 + f, 6.01 + GAP + G2 + T, 1.335);
           c.fillStyle = '#ff9a2a';
           c.fill();
         }

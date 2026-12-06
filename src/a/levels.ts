@@ -111,6 +111,16 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     disc(c, r1, 0.01, r2, '#aab3b8', LW * 0.8);
     disc(c, r1, 0.01, 0.005, INK, 0);
     text(c, n1 + ' : ' + (48 - n1), 0, -0.05, 0.022, INK);
+  } else if (type === 'gram') {
+    // a small slotted weight; `len` is its mass in grams
+    const r = 0.014 + 0.0016 * Math.sqrt(len);
+    box(c, -r, -0.02, 2 * r, 0.036, COL.brass, 0.004, LW * 0.7);
+    c.beginPath();
+    c.arc(0, 0.024, 0.008, 0, 7);
+    c.strokeStyle = INK;
+    c.lineWidth = LW * 0.6;
+    c.stroke();
+    text(c, len + ' g', 0, -0.04, 0.02, INK);
   } else if (type === 'wedge') {
     // the fulcrum of the lever: a block with a knife edge
     c.beginPath();

@@ -4,7 +4,7 @@ import { Circuit } from './circuit';
 import { DT, Sim, type Part } from './game';
 import { A1_0, A2_0, CD, FH, HOSE, W1, W2, YB2, buildWater } from './water';
 import { N_GLASS, fresnel, trace } from './optics';
-import { DELAY, LEVER, LIFT, RES, STRIP, buildMachine, machineParts, machineWidth, solution } from './machine';
+import { DELAY, GEAR, LEVER, PRESS, LIFT, RES, STRIP, buildMachine, machineParts, machineWidth, solution } from './machine';
 import { FLIGHT, LIGHT, LOCK, PULLEY, SPRING } from './stages';
 
 export interface Check {
@@ -221,7 +221,8 @@ export function physTests(): Check[] {
     out.push(check('Hooke: speed of plunger and ball off a 1100 N/m spring pressed 12 cm, m/s', p['vLaunch']!, Math.sqrt((1100 * SPRING.X ** 2) / mm - 2 * G * SPRING.X * Math.cos(SPRING.TILT)), 0.01));
     out.push(check('rolling: speed of a ball that has rolled down 25 cm from rest (10/7 g h), m/s', p['vLip']!, Math.sqrt((10 / 7) * G * p['hRamp']!), 0.025));
     out.push(check('flight: how far beyond the lip the ball is after falling 25 cm, m', p['xFall']!, p['vLip']! * Math.sqrt((2 * p['hFall']!) / G), 0.01));
-    out.push(check('flight: the same from the heights alone, m', p['xFall']!, FLIGHT.range(p['hRamp']!, p['hFall']!), 0.03));
+    out.push(check('flight: the same from the heights alone, less the 1.7 % of speed lost in the bend, m', p['xFall']!, FLIGHT.range(p['hRamp']!, p['hFall']!) * (1 - FLIGHT.LOSS), 0.005));
+    out.push(check('flight: the middle slot stands where the ball comes down, m', FLIGHT.SLOTS[1]!, p['xFall']!, 0.01));
     out.push(check('Atwood: tension of the thread with 1.5 kg against 1.18 kg, N', p['tension']!, PULLEY.tension(PULLEY.PAN + PULLEY.BALL, 1.5), 0.02));
     out.push(check('Archimedes: draft of the cork block (0.96 kg) with the 0.88 kg ball aboard, m', p['draftBall']!, LOCK.draft(240 * LOCK.FW * LOCK.FH * LOCK.D + 0.88), 0.03));
     out.push(check('reflection: photocell current with the beam turned straight up, A', p['cellAim']!, LIGHT.RESP * LIGHT.P * 0.95, 1e-6));
@@ -244,8 +245,32 @@ export function physTests(): Check[] {
       out.push(check('pendulum: period of a 25 cm pendulum, s', t / 9.75, 2 * Math.PI * Math.sqrt(0.25 / G) * (1 + 0.1 ** 2 / 16), 0.005));
     }
     out.push(check('resonance: the 25 cm pendulum, shaken ±1 cm once a second, reaches 20° within the 6 s of the clockwork (1 = yes)', p['tKnock']! > 1 && p['tKnock']! < RES.RUN ? 1 : 0, 1, 0));
+    out.push(check('hanukkiah: s from the lit shamash, four wicks on, to the burnt thread', p['tThread']!, 4 * 0.22 + 0.45, 0.01));
+    out.push(check('gears 24 : 24: way of the cart when the claw opens, against the train\'s own equation, m', p['cartAt']!, GEAR.way(1, p['tDelay']!), 0.005));
+    {
+      // the train alone, 36 : 12: its speed after 2 s against (spring - load) / fan
+      let w = 0;
+      for (let i = 0; i < 2 / DT; i++) w = GEAR.step(w, 3, DT);
+      out.push(check('gears 36 : 12: the first gear settles under the heavier load, rad/s', w, GEAR.settle(3), 0.001));
+      out.push(check('gears 36 : 12: speed of the cart, m/s', w * 3 * GEAR.RB, 0.2955, 0.005));
+    }
+    {
+      // a 50 cm pendulum shaken off its own period for 80 s: the swing it settles to
+      let th = 0;
+      let om = 0;
+      let amp = 0;
+      const w = (2 * Math.PI) / RES.T0;
+      for (let i = 0; i < 80 / DT; i++) {
+        const t = i * DT;
+        [th, om] = RES.step(th, om, 0.5, -RES.A * w * w * Math.sin(w * t), DT);
+        if (t > 70) amp = Math.max(amp, Math.abs(th));
+      }
+      const w0 = G / 0.5;
+      out.push(check('resonance: swing of a 50 cm pendulum shaken ±1 cm once a second, rad', amp, ((RES.A * w * w) / 0.5) / Math.hypot(w0 - w * w, RES.GAMMA * w), 0.02));
+    }
+    out.push(check('pressure: rise of the far level of the U-tube under 80 g on 10 cm² (m / 2 ρ A), m', p['uRise']!, PRESS.rise(0.08), 0.02));
     out.push(check('RC: time for 330 µF to reach 63.2 % of 9 V through 10 kΩ, s', p['tDelay']!, DELAY.R * 330e-6, 0.005));
-    out.push(check('gears 24 : 24: way of the 0.1 m/s cart in that time, m', p['cartAt']!, DELAY.V * DELAY.R * 330e-6, 0.01));
+    out.push(check('gears 24 : 24: way of the cart in that time, nearly 10 cm/s times R C, m', p['cartAt']!, DELAY.V * DELAY.R * 330e-6, 0.02));
     out.push(check('lever 4 : 1: rise of the short arm when the long one drops 15 cm, m', p['rise']!, 0.1 * Math.asin(LEVER.DROP / 0.44), 0.05));
     out.push(check('lift: stall current through 0.6 Ω stays under the fuse, A', p['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT + LIFT.R_OK), 0.02));
     const bar = runMachine([['bar', 's']]);

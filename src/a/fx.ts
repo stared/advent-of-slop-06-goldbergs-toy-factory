@@ -121,7 +121,7 @@ export function initAudio(): void {
     return;
   }
   master = ac.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = 0.8;
   master.connect(ac.destination);
   noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -161,7 +161,7 @@ export function setRoll(vol: number): void {
 
 export function setMuted(m: boolean): void {
   muted = m;
-  if (master) master.gain.value = m ? 0 : 0.5;
+  if (master) master.gain.value = m ? 0 : 0.8;
 }
 
 let humAt = 0;
@@ -238,4 +238,60 @@ export function jingle(): void {
     tone(f, 0.35, 'triangle', 0.18, i * 0.09);
     tone(f * 2, 0.2, 'sine', 0.05, i * 0.09);
   });
+}
+
+/** the bell over the gift box */
+export function bell(): void {
+  tone(1318, 1.6, 'sine', 0.16, 0, 1318);
+  tone(2637, 1.2, 'sine', 0.06, 0.01, 2637);
+  tone(1318, 1.4, 'sine', 0.12, 0.45, 1318);
+}
+/** 'none' until the first gesture has made the audio context */
+export function audioState(): string {
+  return ac ? ac.state : 'none';
+}
+/** For the tests, which cannot hear: each effect rendered offline, with its peak, its loudness and how long it sounds. */
+export async function renderEffects(): Promise<{ name: string; peak: number; rms: number; dur: number }[]> {
+  const out: { name: string; peak: number; rms: number; dur: number }[] = [];
+  const list: [string, () => void][] = [
+    ['click', () => click(0.7, 900, 0.05)],
+    ['tone', () => tone(660, 0.2)],
+    ['whoosh', () => whoosh(0.5, 0.3)],
+    ['jingle', jingle],
+    ['bell', bell],
+    ['hum', () => setHum(70, 0.1)],
+    ['roll', () => setRoll(0.2)],
+  ];
+  const keep = { ac, master, noiseBuf, humOsc, humGain, rollGain };
+  for (const [name, play] of list) {
+    const off = new OfflineAudioContext(1, 44100 * 3, 44100);
+    ac = null;
+    const real = window.AudioContext;
+    (window as unknown as { AudioContext: unknown }).AudioContext = function () {
+      return off;
+    };
+    initAudio(); // the same graph as in the page, on the offline context
+    (window as unknown as { AudioContext: unknown }).AudioContext = real;
+    lastClick = -1;
+    rollAt = humAt = 0;
+    rollVol = humVol = -1;
+    play();
+    const d = (await off.startRendering()).getChannelData(0);
+    let peak = 0;
+    let sum = 0;
+    let n = 0;
+    let last = 0;
+    for (let i = 0; i < d.length; i++) {
+      const v = Math.abs(d[i]!);
+      if (v > peak) peak = v;
+      if (v > 0.002) {
+        sum += v * v;
+        n++;
+        last = i;
+      }
+    }
+    out.push({ name, peak, rms: n ? Math.sqrt(sum / n) : 0, dur: last / 44100 });
+  }
+  ({ ac, master, noiseBuf, humOsc, humGain, rollGain } = keep);
+  return out;
 }
