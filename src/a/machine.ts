@@ -446,7 +446,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       },
       draw: (c) => {
         if ((S.probes['gate'] ?? 0) >= LEVER_G) return;
-        for (let i = 0; i < trail.length; i += 2) disc(c, trail[i]!, trail[i + 1]!, 0.005, `rgba(150,70,40,${(0.12 + (0.3 * i) / trail.length).toFixed(3)})`, 0);
+        for (let i = 0; i < trail.length; i += 2) disc(c, trail[i]!, trail[i + 1]!, 0.0065, `rgba(170,60,35,${(0.2 + (0.4 * i) / trail.length).toFixed(3)})`, 0);
       },
     });
   }
@@ -952,11 +952,11 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           if (spilled) for (let q = 0; q < 3; q++) disc(c, x2 + w + 0.012 + q * 0.006, Y0 + PRESS.RIM - ((S.t * 0.5 + q * 0.13) % 0.3), 0.005, 'rgba(96,156,204,0.8)', 0);
           // the 80 g weight: on its thread, falling, or on the piston (with no piston under it, it drops into the water)
           {
-            const rest = pist ? Y0 - d1 + 0.05 : 1.05;
+            const rest = pist ? Y0 - d1 + 0.052 : 1.05;
             const wy = !gone ? 1.41 : Math.max(rest, 1.41 - 0.5 * G * since * since);
             c.save();
             c.translate(x1, wy);
-            drawPart(c, 'gram', PRESS.MW * 1000);
+            drawPart(c, 'gram', gone && pist ? -PRESS.MW * 1000 : PRESS.MW * 1000); // once it stands on the piston its label would lie across the handle
             c.restore();
           }
           // cm marks beside the open arm, the reed switch at 8 cm, its wires to the glow wire in the log

@@ -113,14 +113,14 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     text(c, n1 + ' : ' + (48 - n1), 0, -0.05, 0.022, INK);
   } else if (type === 'gram') {
     // a small slotted weight; `len` is its mass in grams
-    const r = 0.014 + 0.0016 * Math.sqrt(len);
+    const r = 0.014 + 0.0016 * Math.sqrt(Math.abs(len)); // below zero: no label
     box(c, -r, -0.02, 2 * r, 0.036, COL.brass, 0.004, LW * 0.7);
     c.beginPath();
     c.arc(0, 0.024, 0.008, 0, 7);
     c.strokeStyle = INK;
     c.lineWidth = LW * 0.6;
     c.stroke();
-    text(c, len + ' g', 0, -0.04, 0.02, INK);
+    if (len > 0) text(c, len + ' g', 0, -0.04, 0.02, INK);
   } else if (type === 'piston') {
     // a glass cylinder with its piston; `len` is the area of the bore in cm² (drawn by its diameter)
     const hw = 0.03 * Math.sqrt(len / 5);
