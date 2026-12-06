@@ -440,13 +440,11 @@ function chain(c: C2D) {
     R(c, x + 14, BY1 - 78, 14, 10, '#2c2d38'); R(c, x + 18, BY1 - 81, 5, 3, '#e63946'); R(c, x + 24, BY1 - 76, 5, 6, '#7df9ff'); R(c, x + 20, BY1 - 68, 2, 68, '#3a3b48');
     if (t > 0.45 && t < 0.7) { c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.moveTo(x + 29, BY1 - 73); c.lineTo(x + 70, BY1 - 44); c.lineTo(x + 70, BY1 - 4); c.fill(); }
   }
-  // 3 CAPTION: a Saint Nicholas boot swings on its lace and kicks the block of type, which slams down on the picture
+  // 3 CAPTION: a Saint Nicholas boot swings on its lace and kicks the TOP TEXT machine; the machine stamps, and its BOTTOM TEXT plate bats the marble on
   if (visible(1440, BY1 - 100, 130, 140)) {
     t = since('press'); k = pulse(t, 0, 0.5);
     R(c, 1452, BY1 - 92, 2, 92, '#6b4a2e'); R(c, 1452, BY1 - 92, 22, 2, '#6b4a2e');
     c.save(); c.translate(1472, BY1 - 90); c.rotate(-0.9 + k * 1.5); R(c, -0.5, 0, 1, 22, '#c9c4d6'); em(c, '🥾', 0, 28, 12); c.restore();
-    const drop = pulse(t, 0.25, 0.8);
-    R(c, 1499, BY1 - 96, 2, 22 + drop * 16, '#8d99ae'); R(c, 1484, BY1 - 74 + drop * 16, 32, 9, '#12101c'); R(c, 1487, BY1 - 72 + drop * 16, 26, 2, '#f4f1ea'); R(c, 1487, BY1 - 68.5 + drop * 16, 18, 1.5, '#f4f1ea');
   }
   // 4 DEEP FRY: the flare of the fryer pops a cork, the cork rings the bell on the far side
   if (visible(2060, BY1 - 110, 130, 150)) {
@@ -458,7 +456,7 @@ function chain(c: C2D) {
     R(c, 2168, BY1 - 100, 2, 100, '#6b4a2e'); R(c, 2154, BY1 - 100, 16, 2, '#6b4a2e');
     em(c, '🔔', 2158, BY1 - 88, 11, pulse(t, 0.8, 1.6) * Math.sin(t * 30) * 0.5);
   }
-  // 5 OVERTHINK: the chart arrow climbs, pushes the lever up, and the lever switches the bulb on
+  // 5 OVERTHINK: the chart arrow climbs and pushes the lever up
   if (visible(3740, BY1 - 110, 130, 150)) {
     t = since('brain'); k = Math.min(1, pulse(t, 0, 2) * 2);
     c.strokeStyle = '#ff9f1c'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(3756, BY1 - 8);
@@ -468,13 +466,16 @@ function chain(c: C2D) {
     c.stroke();
     if (k > 0.95) { R(c, 3794, BY1 - 48, 8, 3, '#ff9f1c'); R(c, 3799, BY1 - 51, 3, 9, '#ff9f1c'); }
     c.save(); c.translate(3806, BY1 - 56); c.rotate(0.5 - (k > 0.9 ? 1 : 0)); R(c, -1, -1, 18, 2, '#8d99ae'); R(c, 15, -3, 5, 6, '#e63946'); c.restore(); R(c, 3805, BY1 - 56, 2, 56, '#3a3b48');
-    R(c, 3822, BY1 - 84, 8, 4, '#8d99ae'); R(c, 3820, BY1 - 96, 12, 12, k > 0.9 ? '#ffe066' : '#5a5c6e'); if (k > 0.9) { R(c, 3824, BY1 - 104, 4, 5, '#ffe066'); R(c, 3812, BY1 - 92, 5, 3, '#ffe066'); R(c, 3835, BY1 - 92, 5, 3, '#ffe066'); }
+    // the lever closes the circuit: sparks run up the wire into the jar, and the brain itself flares and thinks the picture over
+    R(c, 3824, BY1 - 70, 1.5, 14, '#c9a227'); R(c, 3824, BY1 - 71, 40, 1.5, '#c9a227'); R(c, 3863, BY1 - 82, 1.5, 12, '#c9a227');
+    if (k > 0.9) for (let i = 0; i < 4; i++) { const u = ((t * 3 + i * 0.25) % 1) * 66; const px = u < 14 ? 3824 : u < 54 ? 3824 + (u - 14) : 3863; const py = u < 14 ? BY1 - 56 - u : u < 54 ? BY1 - 71 : BY1 - 71 - (u - 54); R(c, px - 1.5, py - 1.5, 4, 4, i % 2 ? '#fff' : '#7df9ff'); }
   }
-  // 6 JPEG: a wrapped gift on a rope drops as a weight and squashes the picture into blocks
-  if (visible(3850, BY2 - 110, 130, 150)) {
-    t = since('jpeg'); k = pulse(t, 0, 0.5);
-    R(c, 3800, BY2 - 98, 26, 3, '#3a3b48'); R(c, 3823, BY2 - 96, 2, 16 + k * 34, '#c9c4d6'); R(c, 3812, BY2 - 80 + k * 34, 24, 18, '#c1121f'); R(c, 3822, BY2 - 80 + k * 34, 4, 18, '#ffd23f'); R(c, 3812, BY2 - 73 + k * 34, 24, 4, '#ffd23f');
-    if (t > 0.2 && t < 0.9) for (let i = 0; i < 6; i++) { const d = (t - 0.2) * 60; R(c, 3824 + Math.cos(i * 1.05) * d, BY2 - 24 - Math.abs(Math.sin(i * 1.05)) * d * 0.6, 4, 4, ['#ff5fa2', '#7df9ff', '#ffd23f'][i % 3] ?? '#fff'); }
+  // 6 JPEG: the machine shakes one of its own grey blocks loose; the block falls on the picture and breaks it into more blocks, then is winched back
+  if (visible(3780, BY2 - 110, 130, 150)) {
+    t = since('jpeg'); k = pulse(t, 0, 0.6);
+    R(c, 3828, BY2 - 80, 16, 3, '#3a3b48'); R(c, 3835, BY2 - 78, 1.5, k * 44, '#c9c4d6');
+    R(c, 3828, BY2 - 78 + k * 44, 16, 18, '#6a637a'); R(c, 3828, BY2 - 78 + k * 44, 16, 3, '#7d7690'); R(c, 3832, BY2 - 72 + k * 44, 3, 3, '#ffd23f'); R(c, 3838, BY2 - 72 + k * 44, 3, 3, '#ffd23f');
+    if (t > 0.25 && t < 0.9) for (let i = 0; i < 6; i++) { const d = (t - 0.25) * 60; R(c, 3830 + Math.cos(i * 1.05) * d, BY2 - 24 - Math.abs(Math.sin(i * 1.05)) * d * 0.6, 4, 4, ['#ff5fa2', '#7df9ff', '#ffd23f'][i % 3] ?? '#fff'); }
   }
   // REPOST: every repost gives the treadwheel a shove, and the parrot in it says the same thing again
   if (visible(2940, BY2 - 250, 130, 130)) {

@@ -429,11 +429,18 @@ add({
   click() { seq([67, 72, 76], 0.12, 'sine', 0.3); burst(4056, 380, ['🌹', '🙏', '✨', '☕'], 10, 11, 70); },
 });
 add({
-  id: 'onedoesnot', icon: '🚪', x: 4088, y: 470, w: 110, h: 24,
+  id: 'onedoesnot', icon: '🚪', x: 4088, y: 440, w: 110, h: 54,
   draw(c, _m, a) {
     const s = a < 1 ? rnd(-1, 1) : 0;
-    R(c, 4090 + s, 472, 106, 20, '#3d2a1c'); R(c, 4092 + s, 474, 102, 16, '#5a3d2b');
-    txt(c, 'ONE DOES NOT SIMPLY', 4143 + s, 479, 6, '#f4e3c1', IMPACT); txt(c, 'WALK INTO SHIPPING', 4143 + s, 487, 6, '#f4e3c1', IMPACT);
+    R(c, 4090 + s, 442, 106, 50, '#3d2a1c'); R(c, 4092 + s, 444, 102, 46, '#c08a4a'); R(c, 4150 + s, 444, 44, 30, '#d9a866');
+    // a long-haired man, brows raised, one hand up with thumb and finger closed in a ring: he is explaining
+    c.save(); c.beginPath(); c.rect(4092 + s, 444, 102, 31); c.clip();
+    person(c, 4136 + s, 508, { s: 1.0, hs: 1.2, shirt: '#3a3b30', hair: '#8a5a3a', long: true, brow: 'up', mouth: 'open', la: 2.55, ra: 0.1 });
+    R(c, 4131 + s, 465, 10, 3, '#8a5a3a'); // a short beard
+    R(c, 4118 + s, 452, 7, 7, '#f1c27d'); R(c, 4120 + s, 454, 3, 3, '#c08a4a'); R(c, 4116 + s, 456, 3, 6, '#f1c27d');
+    c.restore();
+    R(c, 4092 + s, 475, 102, 15, '#5a3d2b');
+    txt(c, 'ONE DOES NOT SIMPLY', 4143 + s, 479, 5.4, '#f4e3c1', IMPACT); txt(c, 'WALK INTO SHIPPING', 4143 + s, 486, 5.4, '#f4e3c1', IMPACT);
   },
   click() { tone(110, 0.8, 'sawtooth', 0.25, 98); },
 });

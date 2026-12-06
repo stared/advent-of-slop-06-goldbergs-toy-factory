@@ -97,8 +97,11 @@ add({
     sign(c, 'TOP TEXT', 1500, 925, 11, '#3a3b48', '#fff');
     R(c, 1492, 938, 16, 60 + d * 62, '#8d99ae');
     R(c, 1470, 998 + d * 62, 60, 22, '#55576a'); R(c, 1470, 1016 + d * 62, 60, 4, '#f2c230');
-    R(c, 1454, 1152, 92, 16, '#3a3b48');
-    txt(c, 'BOTTOM TEXT', 1500, 1161, 9, '#fff', IMPACT, 'center', '#000');
+    // the stamp comes down, and its own BOTTOM TEXT plate swings on its hinge and bats the marble on to the next stop
+    const sw = t > 0.2 && t < 0.9 ? Math.sin(((t - 0.2) / 0.7) * Math.PI) : 0;
+    c.save(); c.translate(1454, 1152); c.rotate(-sw * 0.28);
+    R(c, 0, 0, 92, 16, '#3a3b48'); txt(c, 'BOTTOM TEXT', 46, 9, 9, '#fff', IMPACT, 'center', '#000');
+    c.restore();
   },
   click() { sfx.clunk(); shake.a = 5; floatText(1500, 900, pick(['IMPACT', 'TOP TEXT', 'BOTTOM TEXT', 'WHEN THE', 'ME:']), { size: 14 }); },
 });
@@ -318,7 +321,7 @@ add({
     c.fillStyle = glow; c.fillRect(3740, 920, 180, 160);
     c.strokeStyle = 'rgba(200,240,255,0.6)'; c.lineWidth = 2; c.beginPath(); c.arc(3830, 1000, 46, Math.PI, 0); c.lineTo(3876, 1058); c.lineTo(3784, 1058); c.closePath(); c.stroke();
     if (st >= 3) for (let i = 0; i < 12; i++) { const an = T.now * 0.8 + (i * Math.PI) / 6; line(c, 3830 + Math.cos(an) * 30, 1000 + Math.sin(an) * 30, 3830 + Math.cos(an) * (58 + st * 5), 1000 + Math.sin(an) * (58 + st * 5), st === 4 ? '#fff' : '#ffd23f', 1.5); }
-    em(c, st === 4 ? '🌌' : '🧠', 3830, 1004 + wob(2, 2), 26 + st * 7 + (T.now - ev.brain < 0.3 ? 6 : 0));
+    em(c, st === 4 ? '🌌' : '🧠', 3830, 1004 + wob(2, 2), 26 + st * 7 + (T.now - ev.brain > 0.9 && T.now - ev.brain < 1.6 ? 9 : 0));
     if (st === 4) em(c, '🧠', 3830, 1004 + wob(2, 2), 22);
     for (let i = 0; i < 5; i++) circ(c, 3806 + i * 12, 1064, 3, i <= st ? '#9dff7a' : '#222');
     if (a < 4 && m.n > 0) {

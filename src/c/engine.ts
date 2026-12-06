@@ -145,10 +145,14 @@ export function R(c: C2D, x: number, y: number, w: number, h: number, col: strin
   c.fillRect(x, y, w, h);
 }
 export function circ(c: C2D, x: number, y: number, r: number, col: string) {
+  // a disc in steps: the same blocks as everything else
   c.fillStyle = col;
-  c.beginPath();
-  c.arc(x, y, r, 0, Math.PI * 2);
-  c.fill();
+  const st = Math.max(0.8, r / 3.5);
+  for (let yy = -r; yy < r - 0.01; yy += st) {
+    const mid = yy + st / 2;
+    const half = Math.max(st / 2, Math.round(Math.sqrt(Math.max(0, r * r - mid * mid)) / st) * st);
+    c.fillRect(x - half, y + yy, half * 2, st + 0.05);
+  }
 }
 export function line(c: C2D, x1: number, y1: number, x2: number, y2: number, col: string, w = 1) {
   c.strokeStyle = col;

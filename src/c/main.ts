@@ -319,7 +319,8 @@ resize();
 prefill();
 // the camera starts where the line starts: the crate of raw concepts in the yard
 {
-  const z = clamp(Math.sqrt(view.w * view.h) / 600, Math.max(1, minZoom()), 1.7);
+  // on a short screen (a phone on its side) zoom out a little, so the whole billboard clears the badge
+  const z = clamp(Math.min(Math.sqrt(view.w * view.h) / 600, view.h / 420), Math.max(0.9, minZoom()), 1.7);
   cam.x = Math.min(470, view.w / 2 / z + 8); cam.y = 1200 - (view.h / z) * 0.5 + Math.min(84, (view.h / z) * 0.18); cam.z = z;
   clampCam();
 }
@@ -328,7 +329,7 @@ requestAnimationFrame(frame);
 
 // test hook, used only by the play-through scripts
 (window as unknown as { __c: unknown }).__c = {
-  memes, cam, S, G, T, prof, items, order, ev, total, foundCount, resetFound, trigger, byId, flyTo,
+  memes, cam, S, G, T, prof, items, order, ev, hit, total, foundCount, resetFound, trigger, byId, flyTo,
   goto(id: string, z = 2) { const m = byId(id); if (m) { cam.tx = NaN; cam.x = m.x + m.w / 2; cam.y = m.y + m.h / 2; cam.z = z; clampCam(); } },
   screen(id: string) {
     const m = byId(id);
