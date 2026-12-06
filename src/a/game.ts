@@ -23,7 +23,7 @@ export const COL = {
   green: '#5d9b4c',
 };
 
-export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float';
+export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float' | 'strip' | 'stripR' | 'spring';
 export interface Part {
   id: string;
   type: PartType;

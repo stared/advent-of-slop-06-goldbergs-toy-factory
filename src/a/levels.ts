@@ -6,7 +6,7 @@ import { buildLever } from './lever';
 import { VALVE, buildBalloon } from './balloon';
 import { buildLight, drawMirror } from './optics';
 import { FH, FW, TANK_Y, buildWater, drawFloat } from './water';
-import { buildMachine } from './machine';
+import { buildMachine, machineParts, machineSlots, machineWidth } from './machine';
 
 export interface LevelDef {
   name: string;
@@ -21,6 +21,14 @@ export interface LevelDef {
   width?: number;
 }
 
+/** a plate's `len` is its mass in kg when it is not the default part length */
+export function plateMass(len: number): number {
+  return len === 0.55 ? 0.75 : len;
+}
+export function plateLabel(len: number): string {
+  const m = plateMass(len);
+  return (m === 0.25 ? '¼' : m === 0.5 ? '½' : m === 0.75 ? '¾' : String(m)) + ' kg';
+}
 export function mkPart(id: string, type: PartType, hx: number, hy: number, len = 0.55): Part {
   return { id, type, x: hx, y: hy, a: 0, hx, hy, ha: 0, slot: null, len };
 }
@@ -58,9 +66,25 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     line(c, [0, 0, -0.07, -0.12], INK, LW * 0.7);
     disc(c, 0, 0, 0.012, COL.brass, LW * 0.6);
     disc(c, -0.07, -0.12, 0.035, COL.teal);
+  } else if (type === 'strip' || type === 'stripR') {
+    // bimetal: brass (yellow) riveted to steel (grey); 'strip' has the brass on top
+    const top = type === 'strip' ? COL.mustard : '#8d979e';
+    const bot = type === 'strip' ? '#8d979e' : COL.mustard;
+    box(c, -0.065, 0, 0.13, 0.012, top, 0.002, LW * 0.5);
+    box(c, -0.065, -0.012, 0.13, 0.012, bot, 0.002, LW * 0.5);
+    disc(c, -0.055, 0, 0.005, INK, 0);
+  } else if (type === 'spring') {
+    // a coil spring; `len` is its stiffness in kN/m, and the wire is drawn as thick as it is stiff
+    const z: number[] = [-0.055, 0];
+    for (let k = 0; k < 8; k++) z.push(-0.045 + k * 0.0128, k % 2 ? -0.022 : 0.022);
+    z.push(0.055, 0);
+    line(c, z, INK, LW * (1.1 + len * 0.9));
+    line(c, z, '#aab4bb', LW * (0.5 + len * 0.7));
+    box(c, -0.05, -0.058, 0.1, 0.03, COL.paper, 0.004, LW * 0.4);
+    text(c, Math.round(len * 1000) + ' N/m', 0, -0.043, 0.02, INK);
   } else if (type === 'plate') {
     box(c, -0.085, -0.02, 0.17, 0.04, '#59636b', 0.006);
-    text(c, '¾ kg', 0, 0, 0.026, '#e9e2cf');
+    text(c, plateLabel(len), 0, 0, 0.026, '#e9e2cf');
   } else if (type === 'bar') {
     box(c, -0.1, -0.012, 0.2, 0.024, COL.copper, 0.004);
     disc(c, -0.085, 0, 0.006, INK, 0);
@@ -257,13 +281,14 @@ export const LEVELS: LevelDef[] = [
   {
     name: 'MACHINE',
     toy: 'bear',
-    width: 6.6, // = MW of machine.ts (not imported here as a value: the two modules import each other)
-    parts: () => [mkPart('ramp', 'ramp', 0.74, 0.15, 0.5), mkPart('tramp', 'tramp', 1.18, 0.15, 0.3), mkPart('p1', 'plate', 1.44, 0.2), mkPart('p2', 'plate', 1.44, 0.1), mkPart('bar', 'bar', 1.7, 0.2), mkPart('bulb', 'bulb', 1.7, 0.09)],
-    slots: [
-      { id: 'h1', x: 5.3, y: 1.5, a: 0, accepts: ['plate'] },
-      { id: 'h2', x: 5.3, y: 1.54, a: 0, accepts: ['plate'] },
-      { id: 's', x: 3.9, y: 1.45, a: 0, accepts: ['bar', 'bulb'] },
-    ],
+    // read late: machine.ts and this file import each other
+    get width() {
+      return machineWidth();
+    },
+    parts: () => machineParts(),
+    get slots() {
+      return machineSlots();
+    },
     build: buildMachine,
   },
 ];

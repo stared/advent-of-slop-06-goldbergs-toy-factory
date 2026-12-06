@@ -1,5 +1,5 @@
 import { COL, FLOOR, INK, LW, box, capsule, dial, disc, line, onPlank, text, type Ctx, type Part, type Sim } from './game';
-import { rampEnds } from './levels';
+import { plateLabel, plateMass, rampEnds } from './levels';
 import * as fx from './fx';
 
 export const GAMMA = 1.4;
@@ -103,6 +103,10 @@ export function fuse(S: Sim, pts: number[], speed: number, onEnd: () => void): {
 export interface FireOpts {
   X: number;
   plates: number;
+  /** the plates on the hammer, each by its `len` (see plateMass); replaces `plates` */
+  plateLens?: number[];
+  /** the glass cylinder bursts above this pressure, Pa */
+  burst?: number;
   held: boolean; // the hammer waits for release()
   thermo: [number, number, number];
   plot: [number, number, number, number];
@@ -117,8 +121,12 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
   const L0 = 0.16;
   const A = 4e-4; // m^2
   const BW = 0.035; // drawn half bore
-  const plates = o.plates;
-  const mass = 1 + 0.75 * plates;
+  const lens = o.plateLens ?? Array.from({ length: o.plates }, () => 0.55);
+  const plates = lens.length;
+  const mass = 1 + lens.reduce((a, l) => a + plateMass(l), 0);
+  const BURST = o.burst ?? Infinity;
+  let burst = false;
+  let catchT = -1; // the tinder glows, a moment later the cord catches
 
   // --- piston ---
   const piston = S.slider(X, CY, 0, 1, L0, 0.25);
@@ -160,6 +168,24 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
       T += ((T_ROOM - T) * dt) / 1.5; // slow leak of heat into the walls
       Vprev = V;
       P = (P_ATM * (V0 / V) * T) / T_ROOM; // ideal gas, fixed amount
+      if (burst) {
+        P = P_ATM;
+        T = T_ROOM;
+      } else if (P > BURST) {
+        // too hard a blow: the glass gives way, the gas is gone and the glowing tinder is blown out
+        burst = true;
+        catchT = -1;
+        P = P_ATM;
+        T = T_ROOM;
+        S.probes['burst'] = S.t;
+        if (!S.quiet) {
+          fx.whoosh(0.7, 0.3, 2000, 6000);
+          fx.addShake(0.03);
+          fx.spawn('spark', X, CY + 0.05, 30, 2.2, '#cfe8ee', 0.007, 0.7, -3, 0.5);
+          fx.spawn('smoke', X, CY + 0.05, 10, 0.6, '#b9c4c8', 0.02, 1.0, 0.5);
+        }
+      }
+      if (P > (S.probes['Pmax'] ?? 0)) S.probes['Pmax'] = P;
       piston.force += (P - P_ATM) * A;
       if (T > Tpeak) Tpeak = T;
       if (T > S.probes['Tmax']!) S.probes['Tmax'] = T;
@@ -171,10 +197,10 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
         slowed = true;
         if (!S.quiet) fx.slow(0.12, 1.1);
       }
-      if (!lit && T >= T_IGNITE) {
+      if (!lit && !burst && T >= T_IGNITE) {
         lit = true;
         S.probes['ignite'] = S.t;
-        cord.light();
+        catchT = S.t + 0.12;
         if (!S.quiet) {
           fx.whoosh(0.5, 0.5, 300, 4000);
           fx.tone(90, 0.3, 'sawtooth', 0.15, 0, 40);
@@ -182,6 +208,12 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
           fx.spawn('spark', X, CY + 0.02, 24, 1.4, '#ffd35a', 0.008, 0.5, -3, 0.5);
         }
       }
+      if (catchT >= 0 && S.t >= catchT) {
+        catchT = -1;
+        S.probes['caught'] = S.t;
+        cord.light();
+      }
+      if (catchT >= 0) S.keepAlive();
       // molecules: speed follows sqrt(T)
       const v = 0.45 * Math.sqrt(T / T_ROOM);
       for (const m of mol) {
@@ -236,6 +268,11 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
       c.setLineDash([0.008, 0.008]);
       line(c, iso, 'rgba(31,138,138,0.55)', LW * 0.4);
       c.setLineDash([]);
+      if (BURST < Infinity) {
+        // the maker's mark: the glass is good up to here
+        line(c, [mx(0), my(BURST), mx(0.5 * V0), my(BURST)], COL.red, LW * 0.5);
+        for (let i = 0; i < 6; i++) line(c, [mx(0.02 * V0) + i * 0.02, my(BURST), mx(0.02 * V0) + i * 0.02 + 0.012, my(BURST) + 0.012], COL.red, LW * 0.4);
+      }
       if (trace.length >= 4) {
         const tr: number[] = [];
         for (let i = 0; i < trace.length; i += 2) tr.push(mx(trace[i]!), Math.min(py + ph - 0.004, my(trace[i + 1]!)));
@@ -256,7 +293,7 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
       const mc = T > 500 ? '#fff6d0' : COL.navy;
       for (const m of mol) disc(c, X + m.x, CY + m.y, 0.0035, mc, 0);
       // tinder
-      if (lit) {
+      if (lit && !burst) {
         const f = 0.02 + Math.random() * 0.012;
         c.beginPath();
         c.moveTo(X - 0.014, CY);
@@ -269,6 +306,12 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
       disc(c, X + 0.006, CY + 0.005, 0.008, lit ? '#3a2a1e' : '#e9e2cf', LW * 0.4);
       line(c, [X - BW, CY, X - BW, top], INK, LW);
       line(c, [X + BW, CY, X + BW, top], INK, LW);
+      if (burst) {
+        // cracks
+        line(c, [X - BW, CY + 0.02, X - 0.01, CY + 0.05, X - 0.02, CY + 0.09, X + 0.012, CY + 0.12], INK, LW * 0.5);
+        line(c, [X - 0.01, CY + 0.05, X + BW, CY + 0.035], INK, LW * 0.5);
+        line(c, [X - 0.02, CY + 0.09, X - BW, CY + 0.11], INK, LW * 0.5);
+      }
       line(c, [X - BW - 0.02, CY, X + BW + 0.02, CY], INK, LW * 1.6);
       // piston head, rod, anvil
       const y = CY + piston.s;
@@ -281,7 +324,7 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
       text(c, '1 kg', X, hy - 0.001, 0.03, '#fbe9d8');
       for (let i = 0; i < plates; i++) {
         box(c, X - 0.085, hy + 0.03 + i * 0.04, 0.17, 0.04, '#59636b', 0.006);
-        text(c, '¾ kg', X, hy + 0.05 + i * 0.04, 0.026, '#e9e2cf');
+        text(c, plateLabel(lens[i]!), X, hy + 0.05 + i * 0.04, 0.026, '#e9e2cf');
       }
     },
   });
