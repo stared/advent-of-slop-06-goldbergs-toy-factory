@@ -1,5 +1,6 @@
 // The registry of memes: every clickable thing in the factory, and which have been found.
-import { type C2D, T, cam, em, ink, sfx, visible } from './engine';
+import { CAP } from './captions';
+import { type C2D, IMPACT, T, cam, em, ink, sfx, txt, visible } from './engine';
 
 export interface Meme {
   id: string; icon: string;
@@ -103,6 +104,35 @@ export function clickAt(wx: number, wy: number) {
   return m;
 }
 
+const capT = new Map<string, [number, number]>();
+/**
+ * Draws one meme. It has no words until it is found; once found it keeps a caption for good: its own standing words,
+ * or, when it has none at this moment, the line from the caption table, stamped on and then still.
+ */
+export function drawOne(c: C2D, m: Meme, a: number) {
+  const rest = a < 0 || a > 5;
+  ink.hush = m.count && !m.found && rest;
+  const v0 = ink.v;
+  m.draw?.(c, m, a < 0 ? 1e9 : a);
+  ink.hush = false;
+  if (!m.count || !m.found || ink.v !== v0) return;
+  let cap = CAP[m.id] ?? m.id.toUpperCase();
+  const foot = cap.startsWith('_');
+  if (foot) cap = cap.slice(1);
+  const lines = cap.split('\n');
+  const len = Math.max(...lines.map((l) => l.length));
+  const size = Math.max(5.4, Math.min(8, (m.w + 30) / (len * 0.5)));
+  // the stamp: it lands a little too big and settles
+  const st = capT.get(m.id);
+  const t0 = st && T.now - st[1] < 0.2 ? st[0] : T.now;
+  capT.set(m.id, [t0, T.now]);
+  const k = Math.min(1, (T.now - t0) / 0.22);
+  const sc = 1 + (1 - k) * (1 - k) * 0.6;
+  const cx = m.x + m.w / 2; const cy = foot ? m.y + m.h + 2 + size / 2 : m.y + 4 - (lines.length - 1) * size * 0.5;
+  c.save(); c.translate(cx, cy); c.scale(sc, sc); c.globalAlpha = Math.min(1, k * 2);
+  lines.forEach((l, i) => txt(c, l, 0, (i - (lines.length - 1) / 2) * size * 1.08, size, '#fff', IMPACT, 'center', '#000'));
+  c.restore();
+}
 export function drawMemes(c: C2D, layer: 'back' | 'front' | 'glow') {
   for (const m of memes) {
     if (!m.draw) continue;
@@ -112,9 +142,7 @@ export function drawMemes(c: C2D, layer: 'back' | 'front' | 'glow') {
     const a = T.now - m.t;
     // a meme has no words until it is found: the caption is what a click leaves behind for good.
     // While its own animation plays it may speak, so a wrong step of a combination can still give its clue
-    ink.hush = m.count && !m.found && (a < 0 || a > 5);
-    m.draw(c, m, a < 0 ? 1e9 : a);
-    ink.hush = false;
+    drawOne(c, m, a);
     if (T.now < G.bananaUntil && m.count) em(c, '🍌', m.x + m.w + 4, m.y + m.h - 6, 10);
     const bad = m.wrong?.() ?? false;
     if ((!m.count || bad) && m.click && !m.plain) {

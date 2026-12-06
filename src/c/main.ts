@@ -4,7 +4,7 @@ import {
 } from './engine';
 import { drawDark, drawSnow, drawWorld, lights } from './world';
 import { S, ev, drawBelts, drawItems, drawTags, items, likeAt, order, prefill, updateLine } from './line';
-import { G, type Meme, byId, clickAt, drawMemes, foundCount, hit, memes, onFound, resetFound, total, trigger, waveAt } from './memes';
+import { G, type Meme, byId, clickAt, drawMemes, drawOne, foundCount, hit, memes, onFound, resetFound, total, trigger, waveAt } from './memes';
 import './yard';
 import './floor1';
 import './floor2';
@@ -345,7 +345,7 @@ requestAnimationFrame(frame);
 
 // test hook, used only by the play-through scripts
 (window as unknown as { __c: unknown }).__c = {
-  memes, cam, S, G, T, prof, ink, items, order, ev, hit, total, foundCount, resetFound, trigger, byId, flyTo,
+  memes, cam, S, G, T, prof, ink, items, order, ev, hit, drawOne, total, foundCount, resetFound, trigger, byId, flyTo,
   goto(id: string, z = 2) { const m = byId(id); if (m) { cam.tx = NaN; cam.x = m.x + m.w / 2; cam.y = m.y + m.h / 2; cam.z = z; clampCam(); } },
   screen(id: string) {
     const m = byId(id);

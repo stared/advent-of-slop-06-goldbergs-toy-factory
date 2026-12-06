@@ -513,7 +513,7 @@ function chain(c: C2D) {
 }
 export function drawTags(c: C2D) {
   // one line, numbered start to end: what happens to a concept at each stop
-  const tags: [number, number, string][] = [[200, BY1, 'CONCEPT'], [760, BY1, 'PICTURE'], [1400, BY1, 'CAPTION'], [N.fryer?.x ?? 2100, BY1, 'DEEP FRY'], [N.brain?.x ?? 3700, BY1, 'OVERTHINK'], [N.jpeg?.x ?? 3900, BY2, 'JPEG'], [3000, BY2 - 130, 'REPOST'], [1500, BY3, 'QC'], [3310, BY3, 'GIFT WRAP'], [3760, BY3, 'SHIP']];
+  const tags: [number, number, string][] = [[200, BY1, 'CONCEPT'], [760, BY1, 'PICTURE'], [1316, BY1, 'CAPTION'], [N.fryer?.x ?? 2100, BY1, 'DEEP FRY'], [N.brain?.x ?? 3700, BY1, 'OVERTHINK'], [N.jpeg?.x ?? 3900, BY2, 'JPEG'], [3000, BY2 - 130, 'REPOST'], [1500, BY3, 'QC'], [3310, BY3, 'GIFT WRAP'], [3760, BY3, 'SHIP']];
   tags.forEach(([x, y, label], i) => {
     if (!visible(x - 40, y, 80, 30)) return;
     c.font = `5.5px ${IMPACT}`;
