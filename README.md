@@ -1,29 +1,25 @@
-# My Advent of AI Slop entry
+# Goldberg's toy factory
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+Day 6 of [Advent of AI Slop](https://advent-of-slop.quesma.com), December 2026. Demos of one idea, a toy factory
+built as a Rube Goldberg machine, to pick from:
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+- [`/a/`](a/): a side-view contraption with real physics (rolling bodies, adiabatic compression in a fire piston,
+  circuits, light, water), built as one chain where the player places a few parts.
+- [`/c/`](c/): a meme factory in December, one long line from raw concepts to wrapped meme toys, with things to
+  find by clicking, and winter holidays of many traditions.
+- [`/b/`](b/): a belt factory with boxes inside boxes and time portals. Halted, kept for its ideas.
 
-## Publishing
+## Sources
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+No external data, pictures or sounds. Everything is drawn in code on a canvas, sounds are made with WebAudio, and
+emoji come from the system font. Meme stand-ins are original drawings of well-known compositions.
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+## How it was made
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
-
-## More
-
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
-
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+- Model: Claude Fable 5.2.
+- Agent: Claude Code, one main session with one background builder per demo, each testing its own page in
+  headless Chromium through Playwright.
+- Tokens: not measured exactly; three hours of wall time, three builders in parallel.
 
 ```sh
 pnpm install
