@@ -2,8 +2,8 @@
 import {
   H, IMPACT, R, T, W, audioOn, cam, clampCam, clamp, ctx, cv, drawFx, em, firework, flyTo, fx, isMuted, setMuted, visible, minZoom, mood, resize, rnd, s2w, sfx, shake, txt, view,
 } from './engine';
-import { drawDark, drawSnow, drawWorld } from './world';
-import { S, drawBelts, drawItems, items, likeAt, order, prefill, updateLine } from './line';
+import { drawDark, drawSnow, drawWorld, lights } from './world';
+import { S, drawBelts, drawItems, drawTags, items, likeAt, order, prefill, updateLine } from './line';
 import { G, type Meme, byId, clickAt, drawMemes, foundCount, hit, memes, onFound, resetFound, total, trigger, waveAt } from './memes';
 import './yard';
 import './floor1';
@@ -17,6 +17,8 @@ import './more4';
 import './more5';
 import './more6';
 import './more7';
+import './more8';
+import './holiday';
 import './rewards';
 import { keyTyped } from './secrets';
 
@@ -82,13 +84,16 @@ let lastEmpty = { t: -9, x: 0, y: 0 };
 let hintT = 6;
 let resetTimer = 0;
 const stopFly = () => { cam.tx = NaN; userMoved = true; };
+let lastInput = performance.now();
+let nextTour = 0;
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'] as const) window.addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
 cv.addEventListener('pointerdown', (e) => {
   audioOn();
   cv.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) {
     moved = 0; downAt = performance.now();
-    if (inChip(e.clientX, e.clientY)) resetTimer = window.setTimeout(() => { if (ptrs.size === 1 && moved <= 6) { resetFound(); sfx.sad(); chipPulse = T.now; downAt = 0; } }, 1500);
+    if (inChip(e.clientX, e.clientY)) resetTimer = window.setTimeout(() => { if (ptrs.size === 1 && moved <= 6) { resetFound(); S.orders = 0; try { localStorage.removeItem('aos06c-orders'); } catch { /* private mode */ } sfx.sad(); chipPulse = T.now; downAt = 0; } }, 1500);
   }
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y); moved = 99; }
   cam.vx = cam.vy = 0;
@@ -189,6 +194,14 @@ function update(dt: number) {
     const d = Math.exp(-dt * 5);
     cam.vx *= d; cam.vy *= d;
   }
+  // attract mode: left alone for a while, the camera wanders between memes not found yet
+  if (performance.now() - lastInput > 45000 && T.now > nextTour && ptrs.size === 0) {
+    const pool = memes.filter((m) => m.count && !m.found);
+    const all = pool.length ? pool : memes.filter((m) => m.count);
+    const m = all[Math.floor(Math.random() * all.length)];
+    if (m) flyTo(m.x + m.w / 2, m.y + m.h / 2, Math.min(1.5, view.w / 420));
+    nextTour = T.now + 9;
+  }
   if (cam.roll !== 0) {
     cam.roll += dt * 5;
     if (cam.roll >= Math.PI * 2) cam.roll = 0;
@@ -234,6 +247,7 @@ function draw() {
   const p2 = performance.now();
   drawItems(c);
   drawMemes(c, 'front');
+  drawTags(c);
   drawDark(c);
   drawMemes(c, 'glow');
   // the wave front, while it sweeps
@@ -255,6 +269,15 @@ function draw() {
   if (T.now < G.friedUntil) {
     c.globalCompositeOperation = 'overlay';
     R(c, 0, 0, view.w, view.h, 'rgba(255,80,0,0.55)');
+    c.globalCompositeOperation = 'source-over';
+  }
+  // zoomed out, everything is small: lift the exposure so the scene still reads
+  const far = clamp((1.15 - cam.z) / 0.6, 0, 1);
+  if (far > 0 && lights.on) {
+    c.globalCompositeOperation = 'screen';
+    R(c, 0, 0, view.w, view.h, `rgba(120,105,90,${0.34 * far})`);
+    c.globalCompositeOperation = 'overlay';
+    R(c, 0, 0, view.w, view.h, `rgba(255,245,225,${0.3 * far})`);
     c.globalCompositeOperation = 'source-over';
   }
   // the first hint: a hand over the dog in the yard, until something is found
@@ -293,13 +316,13 @@ function frame(now: number) {
 
 resize();
 prefill();
-cam.x = W / 2; cam.y = H / 2 - 60; cam.z = minZoom();
-clampCam();
-setTimeout(() => {
-  if (userMoved) return;
+// the camera starts where the line starts: the crate of raw concepts in the yard
+{
   const z = clamp(Math.sqrt(view.w * view.h) / 600, Math.max(1, minZoom()), 1.7);
-  flyTo(Math.min(470, view.w / 2 / z + 8), 1200 - (view.h / z) * 0.5 + Math.min(84, (view.h / z) * 0.18), z);
-}, 900);
+  cam.x = Math.min(470, view.w / 2 / z + 8); cam.y = 1200 - (view.h / z) * 0.5 + Math.min(84, (view.h / z) * 0.18); cam.z = z;
+  clampCam();
+}
+void userMoved;
 requestAnimationFrame(frame);
 
 // test hook, used only by the play-through scripts

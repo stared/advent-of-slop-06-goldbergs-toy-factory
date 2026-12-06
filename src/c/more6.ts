@@ -1,6 +1,6 @@
 // A sixth helping.
 import { COMIC, IMPACT, MONO, R, T, bubble, circ, em, guy, noise, seq, sfx, tone, txt } from './engine';
-import { add } from './memes';
+import { add, byId, nudge } from './memes';
 import { S, running } from './line';
 import { frame, plat, wob, ease } from './kit';
 
@@ -58,7 +58,7 @@ add({
   draw(c, _m, a) {
     plat(c, 4050, 770, 110);
     em(c, '🕰️', 4136, 726, 22, a < 4 ? wob(30, 0.15) : 0);
-    guy(c, 4090, 770, { s: 1.15, shirt: '#e63946', skin: '#8d5524', hair: '#111', ra: a < 4 ? 2 + wob(12, 0.4) : 0.4 });
+    guy(c, 4090, 770, { s: 1.15, shirt: '#e63946', skin: '#8d5524', hair: '#111', long: true, ra: a < 4 ? 2 + wob(12, 0.4) : 0.4 });
     em(c, '🧣', 4090, 726, 9);
     if (a < 4) bubble(c, "ain't nobody got\ntime for that", 4092, 706, 6);
   },
@@ -114,7 +114,7 @@ add({
     }
     if (m.n > 0 && a < 3) txt(c, a < 0.9 ? "IMMA CHARGIN' MAH LAZER" : 'SHOOP DA WHOOP', 2330, 236, 6.5, '#fff', IMPACT, 'center', '#000');
   },
-  click() { tone(100, 0.9, 'sawtooth', 0.2, 900); tone(900, 1.6, 'sawtooth', 0.3, 700, 0.9); noise(1.6, 0.3, 2000, 0.9); },
+  click() { nudge('yulegoat', 1.2); const g = byId('yulegoat'); if (g) g.n++; tone(100, 0.9, 'sawtooth', 0.2, 900); tone(900, 1.6, 'sawtooth', 0.3, 700, 0.9); noise(1.6, 0.3, 2000, 0.9); },
 });
 add({
   id: 'basementcat', icon: '🐈‍⬛', x: 2556, y: 1446, w: 96, h: 54, glow: true,

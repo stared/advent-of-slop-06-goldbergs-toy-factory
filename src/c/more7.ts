@@ -80,7 +80,7 @@ add({
   id: 'disastergirl', icon: '😏', x: 2330, y: 1150, w: 66, h: 50,
   draw(c, m, a) {
     for (let i = 0; i < 3; i++) em(c, '🔥', 2372 + i * 9, 1188 - i * 2 + wob(9, 1.5, i), 12 + i * 2);
-    guy(c, 2352, 1200, { s: 0.85, shirt: '#b5838d', hair: '#3a2a1e', face: m.n > 0 && a < 4 ? '😏' : undefined, flip: true });
+    guy(c, 2352, 1200, { s: 0.85, shirt: '#b5838d', hair: '#3a2a1e', long: true, dress: true, face: m.n > 0 && a < 4 ? '😏' : undefined, flip: true });
     if (m.n > 0 && a < 4) txt(c, 'worth it', 2360, 1152, 6, '#fff', COMIC, 'center', '#000');
   },
   click() { noise(0.6, 0.3, 700); tone(300, 0.2, 'sine', 0.2, 500, 0.3); },
@@ -191,3 +191,30 @@ add({
   click() { tone(300, 0.7, 'sine', 0.2, 900); tone(200, 0.1, 'square', 0.3, 100, 1.3); },
 });
 void ease;
+
+// The break room radio: factory muzak, off until someone turns it on.
+const radio = { on: false, bar: 0, timer: 0 };
+const CH: [number, number, number][] = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]];
+const MEL: (number | null)[][] = [[76, null, 79, null, 76, 74, 72, null], [74, null, 71, null, 74, 76, 74, null], [72, null, 76, null, 81, null, 79, 76], [77, 76, 74, null, 72, null, 74, null]];
+function playBar() {
+  const ch = CH[radio.bar % 4] ?? CH[0]!;
+  tone(440 * Math.pow(2, (ch[0] - 12 - 69) / 12), 1.9, 'triangle', 0.16);
+  [0, 1, 2, 1, 0, 1, 2, 1].forEach((k, i) => tone(440 * Math.pow(2, ((ch[k] ?? 60) - 69) / 12), 0.22, 'triangle', 0.07, undefined, i * 0.25));
+  seq(MEL[radio.bar % 4] ?? [], 0.25, 'square', 0.045);
+  for (let i = 0; i < 4; i++) noise(0.04, 0.05, 7000, i * 0.5 + 0.25, 'highpass');
+  radio.bar++;
+}
+add({
+  id: 'radio', icon: '📻', x: 770, y: 640, w: 70, h: 60, count: false,
+  draw(c) {
+    R(c, 774, 690, 62, 4, '#6b4a2e'); R(c, 778, 694, 3, 10, '#3a2a1e'); R(c, 829, 694, 3, 10, '#3a2a1e');
+    em(c, '📻', 805, 672, 30, radio.on ? wob(12, 0.06) : 0);
+    if (radio.on) for (let i = 0; i < 3; i++) { const p = (T.now * 0.6 + i / 3) % 1; c.globalAlpha = 1 - p; em(c, i % 2 ? '🎵' : '🎶', 814 + Math.sin(p * 6 + i) * 8 + i * 6, 654 - p * 26, 8); c.globalAlpha = 1; }
+    else txt(c, 'muzak', 805, 650, 5, '#8d99ae', COMIC);
+  },
+  click() {
+    radio.on = !radio.on;
+    window.clearInterval(radio.timer);
+    if (radio.on) { playBar(); radio.timer = window.setInterval(playBar, 2000); } else sfx.click();
+  },
+});

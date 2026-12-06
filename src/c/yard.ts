@@ -3,8 +3,8 @@ import {
   COMIC, IMPACT, R, T, bubble, burst, circ, em, floatText, fx, guy, line, noise, pick, rnd, seq, sfx, shake, tone, txt,
 } from './engine';
 import { G, add, nudge } from './memes';
-import { S } from './line';
-import { frame, stone, wob, ease } from './kit';
+import { S, spawnPhase } from './line';
+import { frame, person, stone, wob, ease } from './kit';
 
 const GY = 1196;
 
@@ -42,12 +42,31 @@ add({
   },
 });
 add({
-  id: 'hopper', icon: '📦', x: 140, y: 1070, w: 100, h: 70, count: false, front: true,
+  id: 'hopper', icon: '📦', x: 140, y: 1070, w: 100, h: 70, count: false, front: true, always: true,
   draw(c) {
+    // the start of the Goldberg chain: his head whips round, the cap flies off, lands on the candy cane seesaw,
+    // which throws a snowball at the bell, which pops the crate open, and out comes one raw concept
+    const ph = spawnPhase();
+    R(c, 286, 1066, 46, 3, '#444'); R(c, 284, 1058, 4, 12, '#444');
+    const tip = ph >= 0.62 ? Math.min(1, (ph - 0.62) / 0.04) : ph < 0.25 ? 1 : 0;
+    c.save(); c.translate(286, 1058); c.rotate(-0.3 + tip * 0.6);
+    for (let i = 0; i < 8; i++) R(c, -24 + i * 6, -2, 6, 4, i % 2 ? '#fff' : '#e63946');
+    if (ph < 0.62 && ph >= 0.25) circ(c, -20, -6, 4.5, '#fff');
+    if (tip > 0 && (ph >= 0.62 || ph < 0.25)) { R(c, 12, -7.5, 12, 5.5, '#ffd23f'); R(c, 8, -4, 8, 2, '#ffd23f'); }
+    c.restore();
+    if (ph >= 0.45 && ph < 0.62) { const k = (ph - 0.45) / 0.17; const cx = 452 + (304 - 452) * k; const cy = 918 + (1052 - 918) * k * k - Math.sin(k * 3.14) * 30; c.save(); c.translate(cx, cy); c.rotate(-k * 9); R(c, -8, -3, 16, 5.5, '#ffd23f'); R(c, -12, 0.5, 8, 2, '#ffd23f'); c.restore(); }
+    const ring = ph >= 0.86 ? (ph - 0.86) / 0.14 : -1;
+    if (ph >= 0.62 && ph < 0.86) { const k = (ph - 0.62) / 0.24; circ(c, 266 + (246 - 266) * k, 1052 + (1046 - 1052) * k - Math.sin(k * 3.14) * 46, 4.5, '#fff'); }
+    R(c, 244, 1030, 3, 112, '#6b4a2e'); R(c, 232, 1030, 15, 3, '#6b4a2e');
+    em(c, '🔔', 236, 1046, 17, ring >= 0 ? Math.sin(ring * 30) * 0.5 * (1 - ring) : 0);
+    line(c, 232, 1056, 232, 1072, '#c9c4d6', 0.6);
+    if (ring >= 0) { c.save(); c.translate(142, 1074); c.rotate(-Math.sin(ring * 3.14) * 0.5); R(c, 0, -4, 96, 4, '#e6eef8'); c.restore(); em(c, '💡', 190, 1070 - Math.sin(ring * 3.14) * 22, 13); }
+
     R(c, 146, 1076, 88, 66, '#b98a55'); R(c, 146, 1076, 88, 4, '#8a6238'); R(c, 188, 1076, 4, 66, '#8a6238');
-    R(c, 142, 1072, 96, 4, '#e6eef8');
-    txt(c, 'RAW', 190, 1098, 16, '#3d2a1c', IMPACT);
-    txt(c, 'MEMES', 190, 1118, 13, '#3d2a1c', IMPACT);
+    if (ring < 0) R(c, 142, 1072, 96, 4, '#e6eef8');
+    txt(c, 'RAW', 190, 1096, 15, '#3d2a1c', IMPACT);
+    txt(c, 'CONCEPTS', 190, 1114, 10.5, '#3d2a1c', IMPACT);
+    em(c, '💡', 160, 1130, 9); em(c, '💭', 176, 1130, 9);
     em(c, '⬆️', 218, 1130, 8);
   },
 });
@@ -86,16 +105,25 @@ add({
     frame(c, 310, 888, 260, 122, '#9fc4e8', '#222');
     R(c, 310, 990, 260, 20, '#8d99ae');
     R(c, 310, 884, 260, 4, '#e6eef8');
-    const looking = a < 5;
-    guy(c, 370, 1004, { s: 1.9, shirt: '#e63946', pants: '#e63946', hair: '#5a3825', flip: true });
-    guy(c, 450, 1004, { s: 1.9, shirt: '#3d5a80', hair: '#2b2118', flip: looking, ra: looking ? 0.4 : 0 });
-    guy(c, 520, 1004, { s: 1.9, shirt: '#8ecae6', hair: '#3a2a1a', flip: true, la: looking ? 1.2 : 0 });
+    // the meme: he walks one way with her, his head is turned back at the one passing by; she sees it
+    const ph = spawnPhase();
+    const looking = !(ph > 0.25 && ph < 0.45);
+    const hatless = ph >= 0.45 || ph < 0.25;
+    txt(c, 'NEW MEME', 362, 896, 8, '#fff', IMPACT, 'center', '#000');
+    txt(c, 'ME', 452, 900, 9, '#fff', IMPACT, 'center', '#000');
+    txt(c, 'THE TOY I WAS', 520, 895, 6.5, '#fff', IMPACT, 'center', '#000'); txt(c, 'BUILDING', 520, 903, 6.5, '#fff', IMPACT, 'center', '#000');
+
+    person(c, 520, 1006, { s: 1.5, shirt: '#8ecae6', hair: '#3a2a1a', long: true, body: 1, head: looking ? -1 : 1, brow: looking ? 'angry' : 'flat', mouth: looking ? 'open' : 'smile', la: 1.15, ra: looking ? 0.9 : 0.12, lean: looking ? 0.05 : 0 });
+    person(c, 452, 1006, { s: 1.5, shirt: '#3d5a80', pants: '#22303f', hair: '#2b2118', body: 1, head: looking ? -1 : 1, brow: looking ? 'up' : 'flat', mouth: looking ? 'o' : 'smile', ra: 1.0, la: looking ? 0.5 : 0.12, cap: hatless ? undefined : '#ffd23f' });
     if (looking) {
-      txt(c, 'NEW MEME', 372, 906, 11, '#fff', IMPACT, 'center', '#000');
-      txt(c, 'ME', 450, 912, 11, '#fff', IMPACT, 'center', '#000');
-      txt(c, 'THE TOY I WAS', 520, 898, 8, '#fff', IMPACT, 'center', '#000');
-      txt(c, 'BUILDING', 520, 908, 8, '#fff', IMPACT, 'center', '#000');
+      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.8; c.setLineDash([2, 3]);
+      c.beginPath(); c.moveTo(438, 929); c.lineTo(380, 924); c.stroke(); c.setLineDash([]);
+      em(c, '💘', 408, 921 + wob(4, 1.5), 10);
+      txt(c, '!?', 541, 916, 11, '#e63946', IMPACT, 'center', '#000');
+      if (a < 3) for (let i = 0; i < 3; i++) em(c, '💢', 536 + i * 8, 934 - ((a * 20 + i * 6) % 16), 6);
     }
+    // she is nearest to us and walks on, facing us, unaware
+    person(c, 360, 1009, { s: 1.75, shirt: '#e63946', hair: '#5a3825', long: true, dress: true, mouth: 'smile', walk: T.now * 3 });
   },
   click() { tone(500, 0.2, 'sine', 0.3, 900); },
 });

@@ -1,6 +1,7 @@
 // The assembly line: items ride from node to node and are changed by the machines on the way.
 import { type C2D, IMPACT, R, T, em, pick, rnd, sfx, tone, txt, visible, floatText, burst, firework } from './engine';
 import { BR, floorY } from './world';
+import { memes } from './memes';
 
 export const BY1 = floorY(1) - 60;
 export const BY2 = floorY(2) - 60;
@@ -28,22 +29,26 @@ export const S = {
 };
 /** When each machine last did its thing. */
 export const ev = {
-  photo: -9, press: -9, fry: -9, jpeg: -9, repost: -9, qc: -9, qcOk: true, ship: -9, brain: -9, over9000: -9,
+  photo: -9, press: -9, fry: -9, jpeg: -9, repost: -9, qc: -9, qcOk: true, ship: -9, wrap: -9, brain: -9, over9000: -9,
 };
 export const speedMul = () => [1, 2.2, 5][S.speed] ?? 1;
 export const running = () => T.now > S.stopUntil;
 
 export interface Item {
   emoji: string; bg: string; top: string; bot: string;
+  word: string; wrapped: boolean;
   card: boolean; cap: boolean; fried: number; jpeg: number; reposts: number; brain: number; likes: number;
   x: number; y: number; to: string; wait: number; spr: HTMLCanvasElement; rot: number; gone?: boolean;
 }
 export const items: Item[] = [];
 
-const RAW: [string, string][] = [
-  ['🐈', '#f4a261'], ['🐕', '#e9c46a'], ['🐸', '#90be6d'], ['👨‍💼', '#a8c5e6'], ['🐈‍⬛', '#c8b6ff'], ['🦆', '#8ecae6'],
-  ['🐹', '#ffd6a5'], ['🦝', '#b7b7a4'], ['🐧', '#bde0fe'], ['👩‍💻', '#ffc8dd'], ['🐐', '#d8e2dc'], ['🦭', '#a2d2ff'],
-  ['🐒', '#ddb892'], ['🧸', '#e5989b'], ['🪀', '#cdb4db'], ['🚂', '#f9c74f'], ['🤖', '#a9def9'], ['🧸', '#fec89a'], ['🪁', '#b5e48c'], ['🦙', '#f1e3d3'], ['🐕', '#ffb703'], ['🐈', '#ffe5b4'], ['🐸', '#52b788'],
+/** Raw concepts: what goes in at the start. An idea is not a meme yet. */
+const RAW: [string, string, string][] = [
+  ['🐈', '#f4a261', 'a cat'], ['🐕', '#e9c46a', 'a dog'], ['🐸', '#90be6d', 'a frog'], ['👨‍💼', '#a8c5e6', 'stock photo'], ['😢', '#c8b6ff', 'a feeling'],
+  ['🥁', '#8ecae6', 'a bad pun'], ['🤷', '#ffd6a5', 'a vibe'], ['🦝', '#b7b7a4', 'chaos'], ['🐧', '#bde0fe', 'mondays'], ['👩‍💻', '#ffc8dd', 'a deadline'],
+  ['🐐', '#d8e2dc', 'a scream'], ['😴', '#a2d2ff', 'nap time'], ['🐒', '#ddb892', 'monke'], ['🧸', '#e5989b', 'a toy'], ['🤔', '#cdb4db', 'a doubt'],
+  ['☕', '#f9c74f', 'coffee'], ['🤖', '#a9def9', 'the future'], ['🧦', '#fec89a', 'a sock'], ['🎄', '#b5e48c', 'december'], ['🦙', '#f1e3d3', 'drama'],
+  ['🎁', '#ffb703', 'a gift'], ['⛄', '#dff3ff', 'winter'], ['🕯️', '#ffe5b4', 'a light'], ['🥔', '#e6ccb2', 'a latke'], ['🦌', '#d4a373', 'a reindeer'],
 ];
 const CAPS: [string, string][] = [
   ['I CAN HAS', 'CHEEZBURGER?'], ['MUCH WOW', 'VERY TOY'], ['TOP TEXT', 'BOTTOM TEXT'], ['ONE DOES NOT SIMPLY', 'SHIP ON TIME'],
@@ -52,7 +57,7 @@ const CAPS: [string, string][] = [
   ['MOM', "I'M A MEME"], ['HELLO', 'YES THIS IS DOG'], ['WAT', ''], ['IM IN UR FACTORY', 'MAKING UR MEMES'],
   ['O RLY?', 'YA RLY'], ['NOBODY:', 'ME:'], ['DO NOT WANT', ''], ['HAI', 'KTHXBYE'], ['SRSLY', ''], ['I MADE THIS', 'I MADE THIS?'],
   ['BRACE YOURSELVES', 'REPOSTS ARE COMING'], ['FIRST', ''], ['WHEN YOU', 'FACTORY'], ['ALL THE THINGS', '!!!'],
-  ['HOW DO I', 'SHOT TOY'], ['CHALLENGE', 'ACCEPTED'], ['EPIC', 'FAIL'], ['LIKE A', 'BOSS'],
+  ['HOW DO I', 'SHOT TOY'], ['ALL I WANT', 'IS MEMES'], ['HO HO', 'HODL'], ['IT IS', 'DECEMBER'], ['8 NIGHTS', '8 MEMES'], ['FRUITCAKE:', 'DO NOT WANT'], ['SILENT NIGHT', 'LOUD GROUP CHAT'], ['CHALLENGE', 'ACCEPTED'], ['EPIC', 'FAIL'], ['LIKE A', 'BOSS'],
 ];
 
 export function renderItem(it: Item) {
@@ -64,7 +69,12 @@ export function renderItem(it: Item) {
   g.clearRect(0, 0, n, n);
   g.scale(2, 2);
   if (!it.card) {
-    em(g, it.emoji, SP / 2, SP / 2 + 3, 26);
+    // a raw concept: a thought, not a picture yet
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.beginPath(); g.ellipse(SP / 2, SP / 2 - 3, 18, 14, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(9, SP - 7, 3.5, 0, 7); g.fill(); g.beginPath(); g.arc(4, SP - 2, 2, 0, 7); g.fill();
+    em(g, it.emoji, SP / 2, SP / 2 - 5, 17);
+    txt(g, it.word, SP / 2, SP / 2 + 7, Math.min(6, 150 / (it.word.length * 4.4)), '#444', 'sans-serif');
     return;
   }
   R(g, 0, 0, SP, SP, it.likes >= 3 ? '#ffd23f' : '#fff');
@@ -133,6 +143,13 @@ export function renderItem(it: Item) {
     g.drawImage(tmp, 0, 0, n, n);
     g.imageSmoothingEnabled = true;
   }
+  if (it.wrapped) {
+    // a wrapped meme gift: ribbon, bow and a tag
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    R(g, SP / 2 - 2.5, 0, 5, SP, '#c1121f'); R(g, 0, SP / 2 - 2.5, SP, 5, '#c1121f');
+    R(g, SP / 2 - 0.5, 0, 1, SP, '#ffd23f'); R(g, 0, SP / 2 - 0.5, SP, 1, '#ffd23f');
+    em(g, '🎀', SP / 2, SP / 2, 15);
+  }
 }
 
 interface Nd { x: number; y: number; arrive?: (it: Item) => number | void; next: (it: Item) => string | null }
@@ -196,13 +213,17 @@ export const N: Record<string, Nd> = {
   e2b: { x: 720, y: BY2, next: () => 'e2t' },
   e2t: { x: 720, y: BY3, next: () => 'qc' },
   qc: {
-    x: 1500, y: BY3, next: (it) => (it.rot === 0 ? 'ship' : 'chute'),
+    x: 1500, y: BY3, next: (it) => (it.rot === 0 ? 'wrap' : 'chute'),
     arrive: (it) => {
       const bad = S.qc && it.likes < 3 && (it.jpeg >= 3 || Math.random() < 0.12);
       ev.qc = T.now; ev.qcOk = !bad;
       if (bad) { it.rot = 0.001; say(it, 'NO', '#ff4d4d'); snd(it, sfx.no); } else snd(it, sfx.yes);
       return 0.6;
     },
+  },
+  wrap: {
+    x: 3310, y: BY3, next: () => 'ship',
+    arrive: (it) => { it.wrapped = true; ev.wrap = T.now; renderItem(it); snd(it, sfx.pop); return 0.5; },
   },
   chute: { x: 1700, y: BY3, next: () => 'chuteB' },
   chuteB: {
@@ -234,6 +255,7 @@ export const WANTS: { label: string; icon: string; ok: (it: Item) => boolean }[]
   { label: 'PRISTINE', icon: '✨', ok: (it) => it.jpeg === 0 },
   { label: 'VIRAL', icon: '🔥', ok: (it) => it.likes >= 3 },
 ];
+try { S.orders = Number(localStorage.getItem('aos06c-orders')) || 0; } catch { /* private mode */ }
 export const order = { dest: 1, want: 0, t: 0 };
 /** Which switch settings the current order cannot be filled with. */
 export const blocks = {
@@ -253,6 +275,7 @@ export function newOrder() {
 function deliver(it: Item, dest: number) {
   if (dest !== order.dest || !WANTS[order.want]?.ok(it)) return;
   S.orders++; S.orderT = T.now;
+  try { localStorage.setItem('aos06c-orders', String(S.orders)); } catch { /* private mode */ }
   say(it, 'ORDER FILLED', '#9dff7a');
   sfx.fanfare();
   burst(it.x, it.y, '⭐', 8, 10, 110);
@@ -263,15 +286,20 @@ function deliver(it: Item, dest: number) {
   newOrder();
 }
 let spawnT = 1;
+/** 0 just after a concept came out of the crate, 1 when the next one is due: the yard chain plays to this. */
+export const spawnPhase = () => 1 - Math.max(0, Math.min(1, spawnT / 5.2));
 let histT = 0;
 /** Whether the factory is doing better than a little while ago. */
 export const stonks = () => (S.hist[S.hist.length - 1] ?? 0) >= (S.hist[Math.max(0, S.hist.length - 5)] ?? 0);
 export function spawn(x = 200) {
-  const r = pick(RAW);
+  let r = pick(RAW);
+  // what you have found becomes raw material: the factory starts making your memes
+  const mine = memes.filter((m) => m.count && m.found);
+  if (mine.length && Math.random() < 0.3) r = [pick(mine).icon, `hsl(${Math.floor(rnd(360))},70%,82%)`, 'a find'];
   const spr = document.createElement('canvas');
   spr.width = spr.height = SP * 2;
   const it: Item = {
-    emoji: r[0], bg: r[1], top: '', bot: '', card: false, cap: false, fried: 0, jpeg: 0, reposts: 0, brain: 0, likes: 0,
+    emoji: r[0], bg: r[1], word: r[2], wrapped: false, top: '', bot: '', card: false, cap: false, fried: 0, jpeg: 0, reposts: 0, brain: 0, likes: 0,
     x, y: BY1, to: 'photo', wait: 0, spr, rot: 0,
   };
   renderItem(it);
@@ -281,7 +309,7 @@ export function spawn(x = 200) {
 }
 /** Fill the line as if it had been running for a while. */
 export function prefill() {
-  const order = ['photo', 'press', 'fryer', 'brain', 'e1b', 'e1t', 'jpeg', 'loopR', 'loopL', 'e2b', 'e2t', 'qc', 'ship'];
+  const order = ['photo', 'press', 'fryer', 'brain', 'e1b', 'e1t', 'jpeg', 'loopR', 'loopL', 'e2b', 'e2t', 'qc', 'wrap', 'ship'];
   let prev = { x: 200, y: BY1 };
   const fake = spawn(200);
   items.pop();
@@ -299,6 +327,7 @@ export function prefill() {
       if (done > 2) it.fried = 1;
       if (done > 6) it.jpeg = 1;
       if (done > 8 && Math.random() < 0.6) { it.reposts = 2; it.jpeg = 3; }
+      if (done > 12) it.wrapped = true;
       renderItem(it);
     }
     prev = nd;
@@ -377,6 +406,19 @@ export function drawBelts(c: C2D) {
     R(c, 1716, BY3 + 9, 2, 1455 - BY3 - 40, 'rgba(200,240,255,0.5)');
     for (let y = BY3 + 80; y < 1400; y += 150) R(c, 1680, y, 40, 4, '#555a66');
   }
+}
+export function drawTags(c: C2D) {
+  // one line, numbered start to end: what happens to a concept at each stop
+  const tags: [number, number, string][] = [[200, BY1, 'CONCEPT'], [760, BY1, 'PICTURE'], [1500, BY1, 'CAPTION'], [N.fryer?.x ?? 2100, BY1, 'DEEP FRY'], [N.brain?.x ?? 3700, BY1, 'OVERTHINK'], [N.jpeg?.x ?? 3900, BY2, 'JPEG'], [3000, BY2 - 130, 'REPOST'], [1500, BY3, 'QC'], [3310, BY3, 'GIFT WRAP'], [3760, BY3, 'SHIP']];
+  tags.forEach(([x, y, label], i) => {
+    if (!visible(x - 40, y, 80, 30)) return;
+    c.font = `5.5px ${IMPACT}`;
+    const w = c.measureText(label).width + 20;
+    c.fillStyle = '#12101c'; c.beginPath(); c.roundRect(x - w / 2, y + 11, w, 11, 5.5); c.fill();
+    c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(x - w / 2 + 6, y + 16.5, 5, 0, 7); c.fill();
+    txt(c, String(i + 1), x - w / 2 + 6, y + 17, 6.5, '#12101c', IMPACT);
+    txt(c, label, x + 5, y + 17, 5.5, '#ffd23f', IMPACT);
+  });
 }
 export function drawItems(c: C2D) {
   for (const it of items) {

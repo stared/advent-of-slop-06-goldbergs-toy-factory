@@ -1,6 +1,6 @@
 // Key sequences, each with a thing in the world that does the same for people without a keyboard.
 import { IMPACT, MONO, R, T, cam, em, floatText, seq, sfx, tone, txt, view, s2w } from './engine';
-import { G, add, byId, markFound, trigger } from './memes';
+import { G, add, byId, markFound, trigger, wave } from './memes';
 import { items, renderItem, rerenderAll, S } from './line';
 
 const SEQ = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
@@ -74,6 +74,11 @@ export function keyTyped(k: string) {
     floatText(m.x, m.y, `ALL ${w.toUpperCase()}`, { size: 16 / cam.z + 6, dur: 2, col: '#ffd23f' });
     keys.length = 0;
   }
+  const say = (t: string) => { const m = s2w(view.w / 2, view.h / 2); floatText(m.x, m.y, t, { size: 16 / cam.z + 6, dur: 2, col: '#ffd23f' }); keys.length = 0; };
+  if (word.endsWith('party')) { G.partyUntil = T.now + 10; sfx.fanfare(); say('PARTY HARD'); }
+  if (word.endsWith('wave')) { wave(0.3); sfx.wow(); say('~ THE WAVE ~'); }
+  if (word.endsWith('stonks')) { S.shipped += 100; S.hist.push(S.shipped); sfx.yes(); say('STONKS ↗'); }
+  if (word.endsWith('nice')) { G.greenUntil = T.now + 8; sfx.yes(); say('NICE.'); }
   if (word.endsWith('roll') || word.endsWith('barrel')) {
     roll();
     markFound('barrel');

@@ -1,5 +1,5 @@
 // The registry of memes: every clickable thing in the factory, and which have been found.
-import { type C2D, T, em, sfx, visible } from './engine';
+import { type C2D, T, cam, em, sfx, visible } from './engine';
 
 export interface Meme {
   id: string; icon: string;
@@ -20,7 +20,7 @@ type Def = Pick<Meme, 'id' | 'icon' | 'x' | 'y' | 'w' | 'h'> & Partial<Meme>;
 
 export const memes: Meme[] = [];
 /** Shared moods that several memes react to. */
-export const G = { bananaUntil: -1, musicUntil: -1, panicUntil: -1, glitchUntil: -1, friedUntil: -1, partyUntil: -1, greenUntil: -1, freezeUntil: -1 };
+export const G = { bananaUntil: -1, musicUntil: -1, panicUntil: -1, glitchUntil: -1, friedUntil: -1, partyUntil: -1, greenUntil: -1, freezeUntil: -1, bucketAt: -99, dousedUntil: -1 };
 
 const KEY = 'aos06c-found';
 let saved: string[] = [];
@@ -61,6 +61,14 @@ export function hit(wx: number, wy: number): Meme | undefined {
     if (!m.click && !m.count) continue;
     if (m.enabled && !m.enabled()) continue;
     if (wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h) return m;
+  }
+  // a fat finger's worth of slack around small things: 10 screen pixels
+  const pad = 10 / cam.z;
+  for (let i = memes.length - 1; i >= 0; i--) {
+    const m = memes[i] as Meme;
+    if (!m.click && !m.count) continue;
+    if (m.enabled && !m.enabled()) continue;
+    if (wx >= m.x - pad && wx <= m.x + m.w + pad && wy >= m.y - pad && wy <= m.y + m.h + pad) return m;
   }
   return undefined;
 }

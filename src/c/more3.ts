@@ -95,7 +95,7 @@ add({
   id: 'manager', icon: '💇', x: 3706, y: 228, w: 130, h: 64,
   draw(c, _m, a) {
     R(c, 3790, 240, 40, 50, '#3a3b48'); R(c, 3794, 244, 32, 46, '#6b4a2e'); sign(c, 'MANAGER', 3810, 236, 5.5, '#111', '#fff');
-    guy(c, 3744, 290, { s: 1.2, shirt: '#e5989b', hair: '#e9c46a', ra: a < 4 ? 1.8 + wob(22, 0.3) : 0.4 });
+    guy(c, 3744, 290, { s: 1.2, shirt: '#e5989b', hair: '#e9c46a', long: true, ra: a < 4 ? 1.8 + wob(22, 0.3) : 0.4 });
     R(c, 3737, 242, 12, 5, '#e9c46a');
     if (a < 4) bubble(c, 'I want to speak\nto the manager', 3744, 236, 6.5);
     if (a > 1.5 && a < 4) txt(c, '(the manager is a cat)', 3810, 300, 5, '#c9c4d6', COMIC);

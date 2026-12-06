@@ -5,7 +5,7 @@ import {
 import { G, add, foundCount, memes, nudge } from './memes';
 import { BY2, S, ev, speedMul } from './line';
 import { lights } from './world';
-import { frame, plat, sign, wob, ease } from './kit';
+import { frame, plat, sign, wob, ease, person } from './kit';
 
 const F = 900;
 const CW = 730;
@@ -86,10 +86,16 @@ add({
   draw(c, _m, a) {
     plat(c, 1216, CW, 450);
     const y = a < 2.5;
-    guy(c, 1244, CW, { s: 1.25, shirt: '#b56576', hair: '#6d4c41', ra: 1.2 });
-    guy(c, 1268, CW, { s: 1.3, shirt: '#f4f1ea', hair: '#e9c46a', ra: Math.PI / 2 + (y ? wob(30, 0.15) : 0), lean: y ? 0.15 : 0.05 });
+    // she yells and points across the table, in tears; her friend holds her back; the cat does not follow
+    person(c, 1240, CW, { s: 0.95, shirt: '#b56576', hair: '#6d4c41', long: true, head: 1, brow: 'sad', mouth: 'open', ra: 1.25 });
+    person(c, 1266, CW, { s: 1.0, shirt: '#f4f1ea', hair: '#e9c46a', long: true, head: 1, brow: 'angry', mouth: 'open', ra: Math.PI / 2 + 0.15 + (y ? wob(30, 0.12) : 0), lean: y ? 0.16 : 0.08 });
+    if (y) { circ(c, 1273, CW - 47, 1, '#7df9ff'); circ(c, 1274, CW - 44, 1, '#7df9ff'); }
     R(c, 1300, 706, 90, 4, '#f4f1ea'); R(c, 1340, 710, 5, 20, '#8d99ae');
-    em(c, '🐱', 1362, 690, 22); em(c, '🥗', 1340, 698, 12);
+    // a white cat behind its plate, sneering, unmoved
+    { const X = 1364, Y = 690; c.fillStyle = '#f4f1ea'; c.beginPath(); c.moveTo(X - 11, Y - 4); c.lineTo(X - 9, Y - 15); c.lineTo(X - 3, Y - 9); c.fill(); c.beginPath(); c.moveTo(X + 11, Y - 4); c.lineTo(X + 9, Y - 15); c.lineTo(X + 3, Y - 9); c.fill();
+      c.beginPath(); c.ellipse(X, Y, 12, 10.5, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(X, Y + 12, 10, 8, 0, 0, 7); c.fill();
+      R(c, X - 7, Y - 3, 5, 1.8, '#3a3a2a'); R(c, X + 2, Y - 3, 5, 1.8, '#3a3a2a'); line(c, X - 8, Y - 5.5, X - 2, Y - 4, '#888', 0.8); line(c, X + 8, Y - 5.5, X + 2, Y - 4, '#888', 0.8);
+      circ(c, X, Y + 1.5, 1.2, '#e5989b'); c.strokeStyle = '#555'; c.lineWidth = 0.9; c.beginPath(); c.arc(X + 1, Y + 6.5, 3, Math.PI + 0.4, -0.2); c.stroke(); } em(c, '🥗', 1340, 698, 12);
     if (y) { txt(c, '!!!!', 1280, 652, 12, '#ff4d4d', IMPACT, 'center', '#000'); txt(c, '?', 1378, 668, 12, '#fff', IMPACT, 'center', '#000'); }
   },
   click() { sfx.scream(); tone(900, 0.15, 'sine', 0.3, 700, 0.7); },
@@ -146,8 +152,8 @@ add({
 });
 
 // ---------- control room (1800-2400) ----------
-const BCOLS = 28;
-const BSZ = 12.2;
+const BCOLS = 35;
+const BSZ = 9.75;
 add({
   id: 'board', icon: '📋', x: 1826, y: 618, w: 346, h: 120, count: false, plain: true,
   // a slot takes you to its meme: right to it once found, only to its neighbourhood before
@@ -179,7 +185,9 @@ add({
 add({
   id: 'rollsafe', icon: '🤔', x: 1840, y: 846, w: 90, h: 54,
   draw(c, _m, a) {
-    guy(c, 1870, F, { s: 1.15, shirt: '#6f4e37', hair: '#111', skin: '#8d5524', ra: 2.75 + (a < 0.6 ? wob(40, 0.1) : 0) });
+    // the finger on the temple and the knowing grin
+    person(c, 1868, F, { s: 0.9, shirt: '#6f4e37', hair: '#111', skin: '#8d5524', brow: 'up', mouth: 'grin', ra: 2.2 });
+    { const tp = a < 0.6 ? wob(40, 0.8) : 0; c.strokeStyle = '#6f4e37'; c.lineWidth = 3.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(1884.3, F - 43); c.lineTo(1877.5 + tp, F - 47.5); c.stroke(); c.lineCap = 'butt'; circ(c, 1876.8 + tp, F - 47.8, 1.7, '#8d5524'); }
     R(c, 1896, 866, 26, 30, '#2c2d38'); circ(c, 1909, 876, 5, S.qc ? '#9dff7a' : '#e63946'); txt(c, 'QC', 1909, 889, 6, '#fff', IMPACT);
     if (a < 5) bubble(c, S.qc ? "can't ship bad memes\nif QC rejects them" : "can't fail QC\nif there is no QC", 1880, 850, 6.5);
   },
@@ -355,7 +363,7 @@ add({
   id: 'mathlady', icon: '🧮', x: 3640, y: 640, w: 130, h: 92,
   draw(c, _m, a) {
     plat(c, 3620, CW, 180);
-    guy(c, 3700, CW, { s: 1.35, shirt: '#e9c46a', hair: '#e9d8a6', ra: 2.6, la: 0.4 });
+    guy(c, 3700, CW, { s: 1.35, shirt: '#e9c46a', hair: '#e9d8a6', ra: 2.6, la: 0.4, long: true });
     const f = ['∑', 'π', '√x', 'x²', 'sin θ', '∫', 'a²+b²', '∞', 'Δ', 'e=mc²'];
     const n = a < 4 ? 10 : 4;
     for (let i = 0; i < n; i++) {

@@ -14,10 +14,10 @@ export const floorY = (f: number) => GROUND - (f - 1) * RH;
 export const roomX = (col: number) => BX + col * RW;
 
 const THEME: string[][] = [
-  ['#2b2b36', '#2a2d38', '#26262f', '#2d2a33', '#262b30', '#2b2830'], // basement
-  ['#3d4a5c', '#4a3f5c', '#5c432e', '#5c2e2e', '#2e5c5a', '#3f3a66'],
-  ['#4f5c3a', '#5c553a', '#2e3a4f', '#3a4f4a', '#35504a', '#4f3a4a'],
-  ['#5c3a55', '#4a4a55', '#3a4a5c', '#55503a', '#4f4636', '#3a5540'],
+  ['#45455b', '#42485f', '#3d3d50', '#4a4456', '#3d4852', '#474152'], // basement
+  ['#5b7599', '#745e98', '#9d6b40', '#9d4040', '#409d99', '#5d53ab'],
+  ['#809a56', '#9a8c56', '#435c86', '#598379', '#50867a', '#835979'],
+  ['#9a568c', '#737389', '#56769a', '#8e8357', '#847252', '#578e63'],
 ];
 
 function mulberry(seed: number) {
@@ -81,9 +81,9 @@ export function drawWorld(c: C2D) {
   if (!brick) patterns(c);
   // sky
   const g = c.createLinearGradient(0, 0, 0, GROUND);
-  g.addColorStop(0, '#070a1f');
-  g.addColorStop(0.6, '#1b1740');
-  g.addColorStop(1, '#4a2f63');
+  g.addColorStop(0, '#0c1236');
+  g.addColorStop(0.6, '#2a2362');
+  g.addColorStop(1, '#6d4688');
   c.fillStyle = g;
   c.fillRect(0, 0, W, GROUND);
   for (const s of stars) {
@@ -131,7 +131,7 @@ export function drawWorld(c: C2D) {
       c.fillStyle = wallp as CanvasPattern;
       c.fillRect(x, fy - RH + 10, w, RH - 10);
       // wainscot
-      R(c, x, fy - 46, w, 46, 'rgba(0,0,0,0.22)');
+      R(c, x, fy - 46, w, 46, 'rgba(0,0,0,0.14)');
       R(c, x, fy - 48, w, 2, 'rgba(255,255,255,0.08)');
       // lamps
       for (const lx of [x + 150, x + 450]) {
@@ -140,7 +140,7 @@ export function drawWorld(c: C2D) {
         R(c, lx - 7, fy - RH + 26, 14, 5, '#222');
         if (lights.on) {
           const lg = c.createLinearGradient(0, fy - RH + 30, 0, fy);
-          lg.addColorStop(0, 'rgba(255,230,160,0.20)');
+          lg.addColorStop(0, 'rgba(255,230,160,0.26)');
           lg.addColorStop(1, 'rgba(255,230,160,0)');
           c.fillStyle = lg;
           c.beginPath();

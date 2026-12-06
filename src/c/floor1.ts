@@ -4,7 +4,7 @@ import {
 } from './engine';
 import { G, add } from './memes';
 import { BY1, S, ev, running, speedMul } from './line';
-import { frame, plat, sign, wob, ease } from './kit';
+import { frame, plat, sign, wob, ease, person } from './kit';
 
 const F = 1200; // floor
 const CW = 1030; // catwalk
@@ -24,9 +24,9 @@ add({
   draw(c, _m, a) {
     plat(c, 612, CW, 110);
     R(c, 624, 968, 4, 62, '#444'); R(c, 614, 962, 24, 18, '#f4f1ea'); // softbox
-    guy(c, 672, CW, { s: 1.3, shirt: '#8d99ae', hair: '#d9d9d9', ra: a < 2.5 ? 2.4 : 1.2 });
-    line(c, 675, 985, 681, 985, '#111', 1); line(c, 673, 979, 676, 980.5, '#111', 1);
-    em(c, '☕', 690, a < 2.5 ? 990 : 1004, 9);
+    // an old man with a mug: the mouth smiles, the brows do not
+    person(c, 668, CW, { s: 1.05, shirt: '#8d99ae', hair: '#e2e2e2', brow: 'sad', mouth: 'grin', ra: a < 2.5 ? 1.9 : 1.2 });
+    em(c, '☕', a < 2.5 ? 691 : 690, CW - (a < 2.5 ? 48 : 36), 9);
     if (a < 2.5) { bubble(c, 'smile.jpg 👍', 672, 968, 7); txt(c, '(internal screaming)', 672, 944 - a * 3, 5, '#c9c4d6', COMIC); }
   },
   click() { tone(660, 0.12, 'sine', 0.3); tone(620, 0.4, 'sine', 0.2, 300, 0.15); },
@@ -184,7 +184,8 @@ add({
 add({
   id: 'thisisfine', icon: '🔥', x: 2640, y: 1146, w: 130, h: 54,
   draw(c, _m, a) {
-    const hot = a < 5 ? 1.8 : 1;
+    const out = T.now < G.dousedUntil;
+    const hot = out ? 0.12 : a < 5 ? 1.8 : 1;
     for (let i = 0; i < 26; i++) {
       const x = 2412 + i * 22.5;
       const h = (12 + 10 * Math.abs(Math.sin(T.now * 5 + i * 1.7))) * hot;
@@ -192,14 +193,20 @@ add({
     }
     R(c, 2700, 1180, 34, 3, '#6b4a2e'); R(c, 2715, 1183, 4, 17, '#6b4a2e');
     R(c, 2700, 1040, 112, 30, '#f4f1ea'); R(c, 2700, 1040, 112, 3, '#2a9d8f');
-    txt(c, 'DAYS WITHOUT INCIDENT', 2756, 1051, 6.5, '#111', IMPACT); txt(c, '0', 2756, 1061.5, 10, '#e63946', IMPACT);
+    txt(c, 'DAYS WITHOUT INCIDENT', 2756, 1051, 6.5, '#111', IMPACT); txt(c, out ? '1' : '0', 2756, 1061.5, 10, out ? '#2a9d8f' : '#e63946', IMPACT);
     em(c, '☕', 2722, 1173, 10);
     em(c, '🐕', 2682, 1178, 26, 0, true); em(c, '🎩', 2694, 1158, 10);
-    if (a < 4) bubble(c, 'THIS IS FINE.', 2690, 1150, 8);
+    if (out && a < 8) bubble(c, a < 3 ? 'oh.' : 'now it is actually fine.\nI miss the fire.', 2690, 1146, 6.5);
+    else if (a < 4) bubble(c, 'THIS IS FINE.', 2690, 1150, 8);
+    if (out) for (let i = 0; i < 8; i++) { const k = (T.now * 0.5 + i / 8) % 1; c.globalAlpha = 0.35 * (1 - k); circ(c, 2430 + i * 72, 1190 - k * 60, 6 + k * 14, '#e6eef8'); c.globalAlpha = 1; }
     for (let i = 0; i < 5; i++) { const k = (T.now * 0.2 + i / 5) % 1; c.globalAlpha = 0.25 * (1 - k); circ(c, 2500 + i * 100 + k * 30, 1130 - k * 200, 14 + k * 30, '#222'); }
     c.globalAlpha = 1;
   },
-  click() { noise(1, 0.3, 700); tone(520, 0.15, 'sine', 0.2, undefined, 0.2); },
+  click() {
+    // a bucket of ice water, thrown a moment ago, puts it out for a while
+    if (T.now - G.bucketAt < 15) { G.dousedUntil = T.now + 30; G.bucketAt = -99; noise(1.6, 0.5, 6000, 0, 'highpass'); floatText(2700, 1120, 'INCIDENT RESOLVED', { size: 10, col: '#7df9ff', dur: 3 }); return; }
+    noise(1, 0.3, 700); tone(520, 0.15, 'sine', 0.2, undefined, 0.2);
+  },
 });
 let niceAt = -9;
 add({
@@ -280,7 +287,7 @@ add({
     if (a < 1.2) for (let i = 0; i < 16; i++) R(c, 3458 + (i % 6) * 5, 960 + ((a * 150 + i * 11) % 60), 3, 7, i % 3 ? '#8ecae6' : '#fff');
     if (wet) em(c, '🥶', 3470, 978, 15);
   },
-  click() { noise(0.7, 0.4, 3000); tone(900, 0.3, 'sine', 0.2, 1400, 0.3); },
+  click() { G.bucketAt = T.now; noise(0.7, 0.4, 3000); tone(900, 0.3, 'sine', 0.2, 1400, 0.3); },
 });
 add({
   id: 'bottleflip', icon: '🧴', x: 3396, y: 1146, w: 60, h: 54,

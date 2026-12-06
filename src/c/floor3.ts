@@ -4,7 +4,7 @@ import {
 } from './engine';
 import { G, add, byId, nudge } from './memes';
 import { HOW, S, SP, WANTS, blocks, ev, newOrder, order, rank, stonks } from './line';
-import { frame, plat, sign, wob, ease } from './kit';
+import { frame, plat, sign, wob, ease, person } from './kit';
 
 const F = 600;
 const CW = 430;
@@ -97,8 +97,8 @@ add({
     R(c, 1550, 373, 96, 2, '#222'); R(c, 1596, 324, 2, 100, '#222');
     R(c, 1550, 324, 46, 49, lit === 0 ? '#ffd23f' : '#b08a2e'); R(c, 1550, 375, 46, 49, lit === 1 ? '#ffd23f' : '#b08a2e');
     // top: turning away, hand up. bottom: pointing, pleased
-    guy(c, 1574, 372, { s: 0.95, shirt: '#e76f51', hair: '#111', skin: '#a0673a', flip: true, ra: -2.3, lean: -0.12 });
-    guy(c, 1570, 423, { s: 0.95, shirt: '#e76f51', hair: '#111', skin: '#a0673a', ra: 1.7 });
+    person(c, 1569, 372, { s: 0.74, shirt: '#e76f51', hair: '#111', skin: '#a0673a', head: -1, brow: 'angry', mouth: 'frown', ra: 2.0, lean: -0.14 });
+    person(c, 1568, 423, { s: 0.74, shirt: '#e76f51', hair: '#111', skin: '#a0673a', head: 1, brow: 'up', mouth: 'grin', ra: 1.75 });
     txt(c, 'REPOST', 1622, 343, 8, '#111', IMPACT); txt(c, 'x3', 1622, 356, 8, '#111', IMPACT);
     txt(c, 'FRESH', 1622, 394, 8, '#111', IMPACT); txt(c, 'OC', 1622, 407, 8, '#111', IMPACT);
     if (lit === 0) R(c, 1598, 324, 48, 49, 'rgba(255,0,0,0.25)');

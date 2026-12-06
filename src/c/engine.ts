@@ -232,6 +232,8 @@ export function bubble(c: C2D, s: string, x: number, y: number, size = 8, bg = '
 export interface GuyO {
   shirt?: string; pants?: string; skin?: string; hair?: string; hat?: string; face?: string;
   la?: number; ra?: number; flip?: boolean; s?: number; lean?: number; walk?: number;
+  /** Long hair, and a dress in the colour of the shirt. */
+  long?: boolean; dress?: boolean;
 }
 /** A small pixel person, feet at x, y, facing right. Arm angles: 0 down, PI/2 forward, PI up. */
 export function guy(c: C2D, x: number, y: number, o: GuyO = {}) {
@@ -247,8 +249,10 @@ export function guy(c: C2D, x: number, y: number, o: GuyO = {}) {
   if (!wild && !mood.freeze) c.translate(0, Math.sin(T.now * 2.2 + ph) * 0.5);
   if (wild) c.translate(mood.panic ? Math.sin(T.now * 30 + ph) * 1.5 : 0, -Math.abs(Math.sin(T.now * (mood.panic ? 16 : 8) + ph)) * 4);
   const wk = o.walk === undefined ? 0 : Math.sin(o.walk) * 3;
-  R(c, -5 - wk * 0.5, -14, 4, 14, o.pants ?? '#2a2f45');
-  R(c, 1 + wk * 0.5, -14, 4, 14, o.pants ?? '#2a2f45');
+  R(c, -5 - wk * 0.5, -14, 4, 14, o.dress ? skin : o.pants ?? '#2a2f45');
+  R(c, 1 + wk * 0.5, -14, 4, 14, o.dress ? skin : o.pants ?? '#2a2f45');
+  if (o.dress) { c.fillStyle = shirt; c.beginPath(); c.moveTo(-6, -15); c.lineTo(6, -15); c.lineTo(9, -5); c.lineTo(-9, -5); c.fill(); }
+  if (o.long && !o.face) R(c, -7, -42, 6, 17, o.hair ?? '#3a2a1a');
   const arm = (px: number, a: number) => {
     c.save();
     c.translate(px, -28);
@@ -263,7 +267,7 @@ export function guy(c: C2D, x: number, y: number, o: GuyO = {}) {
   else {
     R(c, -5, -41, 10, 11, skin);
     R(c, -5, -42, 10, 4, o.hair ?? '#3a2a1a');
-    R(c, -5, -39, 3, 4, o.hair ?? '#3a2a1a');
+    R(c, -5, -39, 3, o.long ? 9 : 4, o.hair ?? '#3a2a1a');
     R(c, 2, -37, 2, 2, '#111');
   }
   if (o.hat) em(c, o.hat, 0, -46, 12);
