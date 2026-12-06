@@ -57,14 +57,22 @@ try {
 const ONE = !new URLSearchParams(location.search).has('level'); // the one machine, one world, one ball
 const CHAIN: boolean = false; // (the earlier version: rooms joined by cables; kept for reference, not reachable)
 const SECX = STAGE_X.map((x) => Math.max(0, Math.min(MW - VW, x - VW / 2))); // camera positions of the cogs, one per stage
+/** where the camera stands while building: at the ball, or, once the ball lies in the lever's cup, at the stage the chain has got to */
+function buildCam(): number {
+  const f = Math.min(unlocked, STAGE_X.length - 1);
+  return spawnAt >= lastGate() && f > lastGate() ? clamp(STAGE_X[f]! - VW / 2, 0, CAM_MAX) : clamp(SPAWNS[spawnAt]![0] - 1.0, 0, CAM_MAX);
+}
 let follow = true;
 let zoomOut = false;
 const ZOOM = { x: 2.62, y: 0.085 };
+const ZROW = (VH - FLOOR) / 2; // overview: two rows of this height
+const ZK = Math.min(ZROW / 1.5, VW / (MW / 2));
+const ZX0 = (VW - (MW / 2) * ZK) / 2;
 // the tray holds only the pieces of the stage in view; a stage's pieces arrive when the chain first reaches it
 let unlocked = Math.max(0, Number(localStorage.getItem('gtf-a-unl') ?? 0) || 0);
 let arrived = Math.max(0, Number(localStorage.getItem('gtf-a-arr') ?? 0) || 0);
 const dropT = new Map<Part, number>(); // seconds since a new piece began to fall into the tray
-const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22 };
+const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22, wedge: 0.12, ecap: 0.12, gears: 0.16, bob: 0.13, horn: 0.2, float: 0.14, mirror: 0.22 };
 function layoutTray(dt: number): void {
   const centre = camX + VW / 2;
   let view = 0;
@@ -74,7 +82,7 @@ function layoutTray(dt: number): void {
   const onScreen = (k: number): boolean => STAGE_X[k]! > camX + 0.1 && STAGE_X[k]! < camX + VW - 0.1;
   const shown = parts().filter((p) => {
     const st = stageOfPart(p);
-    return (!p.slot || drag?.part === p) && st <= unlocked && (st === view || (st === unlocked && onScreen(st)));
+    return (!p.slot || drag?.part === p) && st <= unlocked && (st === view || ((st === unlocked || st > lastGate()) && onScreen(st))); // past the lever the stages stand close: all that are in sight show their spare parts
   });
   const width = (p: Part): number => (isRamp(p) ? p.len : (TRAY_W[p.type] ?? 0.2)) + 0.03;
   let x = camX + 1.16 - shown.reduce((a, p) => a + width(p), 0) / 2;
@@ -225,7 +233,7 @@ function reset(): void {
     Object.assign(gateStates, sim.gateStates);
     localStorage.setItem('gtf-a-gs', JSON.stringify(gateStates));
     saveGate();
-    camTo = clamp(SPAWNS[spawnAt]![0] - 1.0, 0, CAM_MAX);
+    camTo = buildCam();
   }
   mode = 'build';
   acc = 0;
@@ -467,7 +475,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (zoomOut) {
       // a touch on the overview goes there
       zoomOut = false;
-      camX = camTo = clamp((hudX * MW) / VW - VW / 2, 0, CAM_MAX);
+      camX = camTo = clamp((hudX - ZX0) / ZK + (y < FLOOR + ZROW ? MW / 2 : 0) - VW / 2, 0, CAM_MAX);
       follow = false;
       return;
     }
@@ -1234,7 +1242,7 @@ function frame(now: number): void {
   } else {
     if (ONE && mode === 'run' && follow && !pan && sim.hero) {
       // the camera goes with the ball, and at the end with the fire to the claw
-      camTo = (sim.probes['gate'] ?? 0) >= lastGate() && sim.hero.vx < 0.2 ? CAM_MAX : clamp(sim.hero.x - VW * 0.42, 0, CAM_MAX);
+      camTo = (sim.probes['gate'] ?? 0) >= lastGate() && sim.hero.vx < 0.2 ? ((sim.probes['stage'] ?? 0) >= lastGate() + 2 ? CAM_MAX : clamp(STAGE_X[lastGate()]! - 0.56, 0, CAM_MAX)) : clamp(sim.hero.x - VW * 0.42, 0, CAM_MAX);
     }
     camX += (camTo - camX) * Math.min(1, dt * 4);
   }
@@ -1275,15 +1283,29 @@ function frame(now: number): void {
     c.fillRect(-mX, FLOOR, VW + 2 * mX, VH - FLOOR);
     c.fillStyle = '#7a5a3a';
     c.fillRect(-mX, 0, VW + 2 * mX, FLOOR);
-    c.save();
     if (zoomOut) {
-      const k = VW / MW;
-      c.translate(0, FLOOR * (1 - k));
-      c.scale(k, k);
-    } else c.translate(-camX, 0);
-    drawStage(c, time);
-    fx.drawFx(c);
-    c.restore();
+      // the whole machine at once, in two rows: the first half above, the second below
+      for (let r = 0; r < 2; r++) {
+        const y0 = FLOOR + (1 - r) * ZROW;
+        c.save();
+        c.beginPath();
+        c.rect(-mX, y0, VW + 2 * mX, ZROW);
+        c.clip();
+        c.translate(ZX0, y0 - FLOOR * ZK);
+        c.scale(ZK, ZK);
+        c.translate((-r * MW) / 2, 0);
+        drawStage(c, time);
+        fx.drawFx(c);
+        c.restore();
+        line(c, [-mX, y0, VW + mX, y0], '#7a5a3a', LW * 2.5);
+      }
+    } else {
+      c.save();
+      c.translate(-camX, 0);
+      drawStage(c, time);
+      fx.drawFx(c);
+      c.restore();
+    }
   } else {
     drawStage(c, time);
     fx.drawFx(c);
@@ -1303,7 +1325,7 @@ if (ONE) {
   levelIdx = LEVELS.length - 1;
   spawnAt = clamp(Number(localStorage.getItem('gtf-a-gate') ?? 0) || 0, 0, SPAWNS.length - 1);
   reset();
-  camX = camTo = clamp(SPAWNS[spawnAt]![0] - 1.0, 0, CAM_MAX);
+  camX = camTo = buildCam();
   if (spawnAt === 0 && !localStorage.getItem('gtf-a-seen')) {
     intro = 1;
     camX = CAM_MAX;

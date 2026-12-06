@@ -74,6 +74,56 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     box(c, -0.065, 0, 0.13, 0.012, top, 0.002, LW * 0.5);
     box(c, -0.065, -0.012, 0.13, 0.012, bot, 0.002, LW * 0.5);
     disc(c, -0.055, 0, 0.005, INK, 0);
+  } else if (type === 'ecap') {
+    // an electrolytic capacitor; `len` is its capacitance in µF, and the can is as big as that
+    const h = 0.03 + 0.012 * Math.log10(len);
+    const w = 0.012 + 0.008 * Math.log10(len);
+    line(c, [-w * 0.5, h, -w * 0.5, h + 0.02], '#59636b', LW * 0.8);
+    line(c, [w * 0.5, h, w * 0.5, h + 0.02], '#59636b', LW * 0.8);
+    box(c, -w, -h, 2 * w, 2 * h, COL.navy, 0.006, LW * 0.8);
+    box(c, -w, h - 0.012, 2 * w, 0.012, '#aab3b8', 0.003, LW * 0.5);
+    text(c, String(len), 0, 0.004, 0.02, '#e9e2cf');
+    text(c, 'µF', 0, -0.018, 0.016, '#e9e2cf');
+  } else if (type === 'horn') {
+    // a catching horn: an open mouth on top, a pipe that leads away to the right
+    line(c, [-0.06, 0.05, -0.06, -0.04, 0.09, -0.07], INK, LW * 3);
+    line(c, [-0.06, 0.05, -0.06, -0.04, 0.09, -0.07], COL.red, LW * 1.8);
+    line(c, [0.03, 0.05, 0.03, 0.03, 0.09, 0.015], INK, LW * 3);
+    line(c, [0.03, 0.05, 0.03, 0.03, 0.09, 0.015], COL.red, LW * 1.8);
+    disc(c, -0.06, 0.05, 0.01, '#fbf6ee', LW * 0.6);
+    disc(c, 0.03, 0.05, 0.01, '#fbf6ee', LW * 0.6);
+  } else if (type === 'bob') {
+    // a glass bauble on a string; `len` is the string's length in m (below zero: the bauble alone, hanging from the origin)
+    const col = len > 0.4 ? COL.teal : len > 0.2 || len < 0 ? '#c44a3a' : COL.mustard;
+    const y = len < 0 ? 0 : 0.012;
+    if (len >= 0) line(c, [0, y + 0.03, 0, y + 0.06], '#5a4630', LW * 0.7);
+    box(c, -0.008, y + 0.022, 0.016, 0.012, COL.brass, 0.002, LW * 0.5);
+    disc(c, 0, y, 0.026, len < 0 ? '#c44a3a' : col, LW * 0.8);
+    disc(c, -0.009, y + 0.009, 0.006, 'rgba(255,255,255,0.6)', 0);
+    if (len >= 0) text(c, Math.round(len * 100) + ' cm', 0, y - 0.045, 0.022, INK);
+  } else if (type === 'gears') {
+    // a pair of gears, 48 teeth together; `len` is how many turns the second makes for one of the first
+    const n1 = Math.round((48 * len) / (1 + len));
+    const r1 = n1 * 0.0011;
+    const r2 = (48 - n1) * 0.0011;
+    disc(c, -r2, 0.01, r1, COL.brass, LW * 0.8);
+    disc(c, -r2, 0.01, 0.005, INK, 0);
+    disc(c, r1, 0.01, r2, '#aab3b8', LW * 0.8);
+    disc(c, r1, 0.01, 0.005, INK, 0);
+    text(c, n1 + ' : ' + (48 - n1), 0, -0.05, 0.022, INK);
+  } else if (type === 'wedge') {
+    // the fulcrum of the lever: a block with a knife edge
+    c.beginPath();
+    c.moveTo(0, 0.03);
+    c.lineTo(0.045, -0.04);
+    c.lineTo(-0.045, -0.04);
+    c.closePath();
+    c.fillStyle = COL.navy;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = LW * 0.8;
+    c.stroke();
+    disc(c, 0, 0.03, 0.008, COL.brass, LW * 0.5);
   } else if (type === 'res') {
     // a wire-wound resistor on a ceramic stick; `len` is its resistance in ohm
     line(c, [-0.1, 0, 0.1, 0], COL.copper, LW * 1.2);

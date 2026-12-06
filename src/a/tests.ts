@@ -4,8 +4,8 @@ import { Circuit } from './circuit';
 import { DT, Sim, type Part } from './game';
 import { A1_0, A2_0, CD, FH, HOSE, W1, W2, YB2, buildWater } from './water';
 import { N_GLASS, fresnel, trace } from './optics';
-import { LIFT, STRIP, buildMachine, machineParts, machineWidth, solution } from './machine';
-import { LIGHT, LOCK, PULLEY, SPRING } from './stages';
+import { DELAY, LEVER, LIFT, RES, STRIP, buildMachine, machineParts, machineWidth, solution } from './machine';
+import { FLIGHT, LIGHT, LOCK, PULLEY, SPRING } from './stages';
 
 export interface Check {
   name: string;
@@ -219,10 +219,34 @@ export function physTests(): Check[] {
     out.push(check('machine: the known solution boxes the toy', p['won']!, 1, 0));
     const mm = SPRING.M + 0.88;
     out.push(check('Hooke: speed of plunger and ball off a 1100 N/m spring pressed 12 cm, m/s', p['vLaunch']!, Math.sqrt((1100 * SPRING.X ** 2) / mm - 2 * G * SPRING.X * Math.cos(SPRING.TILT)), 0.01));
+    out.push(check('rolling: speed of a ball that has rolled down 25 cm from rest (10/7 g h), m/s', p['vLip']!, Math.sqrt((10 / 7) * G * p['hRamp']!), 0.025));
+    out.push(check('flight: how far beyond the lip the ball is after falling 25 cm, m', p['xFall']!, p['vLip']! * Math.sqrt((2 * p['hFall']!) / G), 0.01));
+    out.push(check('flight: the same from the heights alone, m', p['xFall']!, FLIGHT.range(p['hRamp']!, p['hFall']!), 0.03));
     out.push(check('Atwood: tension of the thread with 1.5 kg against 1.18 kg, N', p['tension']!, PULLEY.tension(PULLEY.PAN + PULLEY.BALL, 1.5), 0.02));
     out.push(check('Archimedes: draft of the cork block (0.96 kg) with the 0.88 kg ball aboard, m', p['draftBall']!, LOCK.draft(240 * LOCK.FW * LOCK.FH * LOCK.D + 0.88), 0.03));
     out.push(check('reflection: photocell current with the beam turned straight up, A', p['cellAim']!, LIGHT.RESP * LIGHT.P * 0.95, 1e-6));
     out.push(check('bimetal: warming at which the tip of a 35 cm brass-steel strip has moved 6 cm, K', p['dTdrop']!, 0.06 / STRIP.tip(1), 0.01));
+    {
+      // a free pendulum of 25 cm let go at 0.1 rad: time of ten swings
+      let th = 0.1;
+      let om = 0;
+      let t = 0;
+      let n = 0;
+      const g0 = RES.GAMMA;
+      (RES as { GAMMA: number }).GAMMA = 0;
+      while (n < 20 && t < 30) {
+        const was = th;
+        [th, om] = RES.step(th, om, 0.25, 0, DT);
+        t += DT;
+        if (was * th < 0) n++;
+      }
+      (RES as { GAMMA: number }).GAMMA = g0;
+      out.push(check('pendulum: period of a 25 cm pendulum, s', t / 9.75, 2 * Math.PI * Math.sqrt(0.25 / G) * (1 + 0.1 ** 2 / 16), 0.005));
+    }
+    out.push(check('resonance: the 25 cm pendulum, shaken ±1 cm once a second, reaches 20° within the 6 s of the clockwork (1 = yes)', p['tKnock']! > 1 && p['tKnock']! < RES.RUN ? 1 : 0, 1, 0));
+    out.push(check('RC: time for 330 µF to reach 63.2 % of 9 V through 10 kΩ, s', p['tDelay']!, DELAY.R * 330e-6, 0.005));
+    out.push(check('gears 24 : 24: way of the 0.1 m/s cart in that time, m', p['cartAt']!, DELAY.V * DELAY.R * 330e-6, 0.01));
+    out.push(check('lever 4 : 1: rise of the short arm when the long one drops 15 cm, m', p['rise']!, 0.1 * Math.asin(LEVER.DROP / 0.44), 0.05));
     out.push(check('lift: stall current through 0.6 Ω stays under the fuse, A', p['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT + LIFT.R_OK), 0.02));
     const bar = runMachine([['bar', 's']]);
     out.push(check('lift: switch-on current through the copper bar, A', bar['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT), 0.02));

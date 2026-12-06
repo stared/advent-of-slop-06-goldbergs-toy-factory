@@ -32,7 +32,7 @@ addMid({
     S.plank(ox + 0.0, 1.212, ox + 0.11, 1.2);
     S.plank(ox + 0.11, 1.2, ox + 0.4, 1.03);
     // landing shelf, and a roof that catches a shot too strong
-    S.plank(ox + 0.78, 1.42, ox + 1.5, 1.225);
+    S.plank(ox + 0.78, 1.42, ox + 1.5, 1.36);
     S.plank(ox + 0.95, 1.66, ox + 1.46, 1.6, 0.012, COL.woodDark);
     S.plank(ox + 1.46, 1.6, ox + 1.46, 1.78, 0.012, COL.woodDark);
     const REST = 0.3; // the plunger's position with the spring compressed
@@ -90,7 +90,7 @@ addMid({
           const s = REST + (SPRING.X * i) / 4;
           line(c, [...at(s, 0.085), ...at(s, i % 4 === 0 ? 0.115 : 0.1)], INK, LW * 0.5);
         }
-        text(c, 'x = 12 cm', at(REST + 0.06, 0.2)[0], at(REST + 0.06, 0.2)[1], 0.026, 'rgba(42,32,25,0.7)');
+        text(c, 'x = 12 cm', at(REST + 0.07, 0.2)[0] - 0.02, at(REST + 0.07, 0.2)[1] - 0.14, 0.026, 'rgba(42,32,25,0.7)');
         if (spring) {
           const z: number[] = [...at(0.03, 0)];
           const top = cup.s - 0.02;
@@ -119,6 +119,161 @@ addMid({
   },
 });
 
+// ---------------- flight: a ball that rolled down 25 cm leaves the lip level and falls 25 cm; where does it come down? ----------------
+export const FLIGHT = {
+  LIP: 1.04, // m from the stage's left edge to the end of the lip
+  LIPY: 1.088, // m, the lip's plank
+  TOP: 0.88, // m, the plane of the horn's mouth
+  SLOTS: [0.34, 0.42, 0.52], // m beyond the lip: a hoop would land at the first, a ball at the second, a sliding block at the third
+  HALF: 0.0645, // m, half the mouth (to the middle of its walls)
+  /** how far beyond the lip a rolling ball is when it has fallen h, after rolling down H from rest */
+  range: (H: number, h: number): number => Math.sqrt((10 / 7) * G * H) * Math.sqrt((2 * h) / G),
+};
+addMid({
+  name: 'FLIGHT',
+  w: 1.75,
+  at: 1.3,
+  signX: 1.5,
+  signY: 1.45,
+  gate: (h, ox) => h.x > ox + 0.04 && h.y > 1.3 && h.x < ox + 0.5,
+  spawn: [0.08, 1.41],
+  parts: () => [mkPart('fli-h', 'horn', 0, 0, 0.2)],
+  solve: () => [['fli-h', 'fl2']],
+  slots: (ox) => FLIGHT.SLOTS.map((d, i) => ({ id: 'fl' + (i + 1), x: ox + FLIGHT.LIP + d, y: 0.8, a: 0, accepts: ['horn' as const] })),
+  build: (S: Sim, parts: Part[], ox: number, hero: Body, here: boolean) => {
+    const felt = (x1: number, y1: number, x2: number, y2: number, col = COL.wood): Body => {
+      const b = S.plank(ox + x1, y1, ox + x2, y2, 0.012, col);
+      b.e = 0;
+      return b;
+    };
+    // the ball stops at a gate, then rolls from rest down a ramp that ends level
+    felt(0, 1.348, 0.2, 1.335);
+    felt(0.2, 1.335, 0.62, 1.165);
+    felt(0.62, 1.165, 0.74, 1.122);
+    felt(0.74, 1.122, 0.86, 1.097);
+    felt(0.86, 1.097, 0.96, FLIGHT.LIPY);
+    felt(0.96, FLIGHT.LIPY, FLIGHT.LIP, FLIGHT.LIPY);
+    felt(0.97, FLOOR, 0.97, FLIGHT.LIPY - 0.03, '#8a949b');
+    // the pit, and the door in its far wall where the horn's pipe goes through
+    felt(1.66, FLOOR, 1.66, 0.68, '#8a949b');
+    felt(1.66, 0.8, 1.66, 1.05, '#8a949b');
+    felt(1.66, 0.68, 1.75, 0.668);
+    const bar = S.slider(ox + 0.2, 0, 0, 1, 1.34, 0.2);
+    bar.add(0, 0, 0, 0.2, 0.012);
+    bar.layer = 2;
+    bar.mask = 3;
+    bar.e = 0;
+    bar.smin = 1.34;
+    bar.smax = 1.49;
+    bar.frozen = true;
+    bar.tag = 'barrier';
+    let up = !here;
+    if (up) {
+      bar.frozen = false;
+      bar.s = bar.smax;
+    }
+    const horn = parts.find((p) => p.slot?.startsWith('fl'));
+    const slot = horn ? Number(horn.slot!.slice(2)) - 1 : -1;
+    const xc = FLIGHT.LIP + (FLIGHT.SLOTS[slot] ?? 0);
+    const HALF = FLIGHT.HALF;
+    if (horn) {
+      const col = '#c44a3a';
+      felt(xc - HALF, FLIGHT.TOP - 0.012, xc - HALF, 0.74, col);
+      felt(xc - HALF, 0.74, 1.66, 0.68, col);
+      felt(xc + HALF, FLIGHT.TOP - 0.012, xc + HALF, 0.845, col);
+      felt(xc + HALF, 0.845, 1.66, 0.8, col);
+    }
+    S.scribbles.push(['v² = 10/7 · g h', ox + 0.62, 1.4, 0.032], ['x = v t ,  h = ½ g t²', ox + 1.36, 1.2, 0.03]);
+    let still = 0;
+    let y0 = 0;
+    let yLip = 0;
+    let stage = here ? 0 : 3; // 0 waiting at the gate, 1 rolling, 2 flying, 3 past the mouth's plane
+    const trail: number[] = []; // where the ball flew, left on the wall as chalk dots
+    let trailT = 0;
+    let xMark = NaN;
+    S.ents.push({
+      update: (dt) => {
+        if (!up) {
+          if (hero.x > ox + 0.1 && hero.x < ox + 0.2 && Math.hypot(hero.vx, hero.vy) < 0.03) still += dt;
+          else still = 0;
+          if (still > 0) S.keepAlive();
+          if (still > 0.5) {
+            up = true;
+            bar.frozen = false;
+            y0 = hero.y;
+            stage = 1;
+            if (!S.quiet) fx.click(0.7, 1000, 0.05);
+          }
+        } else bar.force += 0.2 * G + 4 - 20 * bar.sv;
+        if (stage === 1 && hero.x > ox + FLIGHT.LIP) {
+          stage = 2;
+          yLip = hero.y;
+          S.probes['vLip'] = Math.hypot(hero.vx, hero.vy);
+          S.probes['hRamp'] = y0 - hero.y;
+        }
+        if (stage === 2 && S.t - trailT > 0.02) {
+          trailT = S.t;
+          trail.push(hero.x, hero.y);
+        }
+        if (stage === 2 && hero.y < FLIGHT.TOP) {
+          stage = 3;
+          // back along the last step to the plane itself
+          const k = hero.vy !== 0 ? (FLIGHT.TOP - hero.y) / hero.vy : 0;
+          S.probes['xFall'] = hero.x + hero.vx * k - (ox + FLIGHT.LIP);
+          S.probes['hFall'] = yLip - FLIGHT.TOP;
+          xMark = hero.x + hero.vx * k;
+        }
+        if (stage === 3 && !S.probes['caught'] && hero.x > ox + 1.66 && hero.y < 0.8) S.probes['caught'] = S.t;
+      },
+      draw: (c) => {
+        const ink = 'rgba(42,32,25,0.6)';
+        box(c, bar.x - 0.012, bar.y - 0.012, 0.024, 0.224, '#8a949b', 0.01, LW * 0.8);
+        // how far the ball's middle comes down on the ramp, and how far it falls to the mouth
+        const yB = FLIGHT.LIPY + 0.042;
+        const dim = (x: number, ya: number, yb: number, label: string): void => {
+          line(c, [x, ya, x, yb], ink, LW * 0.5);
+          line(c, [x - 0.012, ya, x + 0.012, ya], ink, LW * 0.5);
+          line(c, [x - 0.012, yb, x + 0.012, yb], ink, LW * 0.5);
+          text(c, label, x + 0.02, (ya + yb) / 2, 0.024, 'rgba(42,32,25,0.75)', 'left');
+        };
+        dim(ox + 0.9, yB, yB + 0.25, '25 cm');
+        dim(ox + 1.1, FLIGHT.TOP, yB, '25 cm');
+        // a ruler along the plane of the mouth, from under the end of the lip
+        const x0 = ox + FLIGHT.LIP;
+        c.save();
+        c.setLineDash([0.006, 0.01]);
+        line(c, [x0, yB, x0, FLIGHT.TOP], ink, LW * 0.4);
+        c.restore();
+        line(c, [x0, FLIGHT.TOP + 0.03, x0 + 0.6, FLIGHT.TOP + 0.03], ink, LW * 0.5);
+        for (let k = 0; k <= 30; k++) {
+          const x = x0 + k * 0.02;
+          line(c, [x, FLIGHT.TOP + 0.03, x, FLIGHT.TOP + (k % 5 ? 0.04 : 0.05)], ink, LW * 0.5);
+          if (k % 5 === 0 && k) text(c, String(k * 2), x, FLIGHT.TOP + 0.066, 0.02, 'rgba(42,32,25,0.75)');
+        }
+        text(c, 'cm', x0 + 0.64, FLIGHT.TOP + 0.066, 0.02, 'rgba(42,32,25,0.75)');
+        for (let k = 0; k < trail.length; k += 2) disc(c, trail[k]!, trail[k + 1]!, 0.004, 'rgba(42,32,25,0.35)', 0);
+        if (!Number.isNaN(xMark)) {
+          // where it came through the plane of the mouth
+          c.beginPath();
+          c.moveTo(xMark, FLIGHT.TOP + 0.028);
+          c.lineTo(xMark - 0.01, FLIGHT.TOP + 0.006);
+          c.lineTo(xMark + 0.01, FLIGHT.TOP + 0.006);
+          c.closePath();
+          c.fillStyle = COL.red;
+          c.fill();
+        }
+      },
+      front: (c) => {
+        if (horn) {
+          // the white cuff of the horn's mouth
+          disc(c, ox + xc - HALF, FLIGHT.TOP - 0.012, 0.016, '#fbf6ee', LW * 0.6);
+          disc(c, ox + xc + HALF, FLIGHT.TOP - 0.012, 0.016, '#fbf6ee', LW * 0.6);
+        }
+      },
+    });
+  },
+});
+
 // ---------------- pulley: Atwood's machine. A counterweight hauls the ball up on a thread that holds only so much ----------------
 export const PULLEY = {
   PAN: 0.3, // kg
@@ -134,8 +289,8 @@ addMid({
   w: 1.36,
   at: 0.85,
   signY: 0.38,
-  gate: (h, ox) => h.x > ox + 0.06 && h.y > 1.1 && h.y < 1.45 && h.x < ox + 0.5,
-  spawn: [0.1, 1.26],
+  gate: (h, ox) => h.x > ox + 0.03 && h.y > 0.5 && h.y < 0.8 && h.x < ox + 0.5,
+  spawn: [0.1, 0.68],
   parts: () => [mkPart('pul-a', 'weight', 0, 0, 1), mkPart('pul-b', 'weight', 0, 0, 1.5), mkPart('pul-c', 'weight', 0, 0, 4)],
   solve: () => [['pul-b', 'pul']],
   slots: (ox) => [{ id: 'pul', x: ox + 0.81, y: 1.62, a: 0, accepts: ['weight'] }],
@@ -143,13 +298,50 @@ addMid({
     const felt = (x1: number, y1: number, x2: number, y2: number, col = COL.wood): void => {
       S.plank(ox + x1, y1, ox + x2, y2, 0.012, col).e = 0;
     };
-    // down three felt-lined ramps, turning at each end
-    felt(0, 1.22, 0.58, 1.1);
-    felt(0.68, 0.96, 0.68, 1.3, '#8a949b');
-    felt(0.74, 0.9, 0.17, 0.79);
-    felt(0.06, 0.64, 0.06, 0.98, '#8a949b');
-    felt(0.04, 0.6, 0.975, 0.46);
-    felt(0.04, 0.6, 0.04, 0.7);
+    // out of the horn's pipe, down a felt-lined ramp to the pan
+    S.ents.push({
+      update: () => {},
+      draw: (c) => {
+        // an Advent wreath on a nail: fir, a red bow, four candles
+        const wx = ox + 0.42;
+        const wy = 1.12;
+        line(c, [wx, wy + 0.2, wx, wy + 0.1], '#8a6a3a', LW * 0.6);
+        disc(c, wx, wy + 0.2, 0.006, INK, 0);
+        for (let k = 0; k < 4; k++) {
+          const cx = wx + (k - 1.5) * 0.045;
+          box(c, cx - 0.008, wy + 0.085, 0.016, 0.05, k % 2 ? '#f3ead2' : '#c44a3a', 0.003, LW * 0.5);
+          disc(c, cx, wy + 0.146, 0.007, '#ffb53a', 0);
+        }
+        c.beginPath();
+        c.arc(wx, wy, 0.085, 0, 7);
+        c.strokeStyle = INK;
+        c.lineWidth = 0.05;
+        c.stroke();
+        c.strokeStyle = '#3f7a4c';
+        c.lineWidth = 0.05 - LW;
+        c.stroke();
+        for (let k = 0; k < 14; k++) {
+          const a = (k / 14) * Math.PI * 2;
+          line(c, [wx + Math.cos(a) * 0.07, wy + Math.sin(a) * 0.07, wx + Math.cos(a + 0.35) * 0.1, wy + Math.sin(a + 0.35) * 0.1], '#2c5a37', LW * 0.6);
+          if (k % 3 === 0) disc(c, wx + Math.cos(a + 0.2) * 0.085, wy + Math.sin(a + 0.2) * 0.085, 0.007, '#c44a3a', LW * 0.4);
+        }
+        c.beginPath();
+        c.moveTo(wx, wy - 0.085);
+        c.lineTo(wx - 0.045, wy - 0.06);
+        c.lineTo(wx - 0.045, wy - 0.11);
+        c.closePath();
+        c.moveTo(wx, wy - 0.085);
+        c.lineTo(wx + 0.045, wy - 0.06);
+        c.lineTo(wx + 0.045, wy - 0.11);
+        c.closePath();
+        c.fillStyle = '#c44a3a';
+        c.fill();
+        c.strokeStyle = INK;
+        c.lineWidth = LW * 0.6;
+        c.stroke();
+      },
+    });
+    felt(0, 0.62, 0.975, 0.46);
     // the pan's shaft and the landing at the top
     const PX = ox + 1.1;
     const shaft = S.plank(ox + 1.215, FLOOR, ox + 1.215, 1.425, 0.012, '#8a949b'); // polished: the ball slides up along it
@@ -295,7 +487,8 @@ addMid({
   name: 'BUOYANCY',
   w: 0.95,
   at: 0.3,
-  signY: 0.45,
+  signX: 0.72,
+  signY: 0.5,
   gate: (h, ox) => h.x > ox + 0.04 && h.y > 1.3 && h.x < ox + 0.3,
   spawn: [0.07, 1.44],
   parts: () => [mkPart('buo-a', 'float', 0, 0, 800), mkPart('buo-b', 'float', 0, 0, 240), mkPart('buo-c', 'float', 0, 0, 7870)],
@@ -320,7 +513,7 @@ addMid({
     // water in the tank at the start: enough for a cork block to hold its deck at 1.12 m
     let vW = AT * (1.12 - LOCK.FH + LOCK.draft(240 * LOCK.FW * LOCK.FH * LOCK.D) - BASE) - 240 * LOCK.FW * LOCK.FH * LOCK.D * 1e-3;
     let vR = LOCK.V_RES;
-    const RES = { x: ox + 0.55, y: 1.5, w: 0.32 }; // the reservoir, 10 cm deep too
+    const RES = { x: ox + 0.55, y: 1.47, w: 0.32 }; // the reservoir, 10 cm deep too
     /** water level for a block whose bottom is at yb */
     const levelFor = (yb: number): number => {
       const free = BASE + vW / AT;
