@@ -54,6 +54,7 @@ addMid({
     let armed = -1;
     let fired = false;
     let launched = false;
+    let apex: [number, number] = [0, 0];
     S.button(ox + 0.56 + ux * 0.05, 0.92 + uy * 0.05, Math.PI, () => {
       armed = S.t;
     });
@@ -73,6 +74,9 @@ addMid({
         if (fired) {
           const x = REST + SPRING.X - cup.s; // how far the spring is still compressed
           if (x <= 0) launched = true;
+          // chalk where the ball stood highest: short of the shelf, or far above it
+          const h = S.hero;
+          if (launched && h && h.x > ox && h.x < ox + 1.5 && h.y > apex[1] && S.t - (S.probes['fired'] ?? 0) < 3) apex = [h.x, h.y];
           if (x > 0) cup.force += k * x; // Hooke
           if (launched || k === 0) cup.force += SPRING.M * G - 30 * cup.sv; // afterwards the plunger comes to rest on its stop (with no spring, the latch opens and nothing happens)
           S.probes['vLaunch'] = Math.max(S.probes['vLaunch'] ?? 0, cup.sv);
@@ -103,6 +107,12 @@ addMid({
         line(c, [ox + 0.7, 0.99, ox + 0.7, 1.42], 'rgba(42,32,25,0.35)', LW * 0.4);
         for (const y of [0.99, 1.42]) line(c, [ox + 0.68, y, ox + 0.72, y], 'rgba(42,32,25,0.5)', LW * 0.5);
         text(c, 'h', ox + 0.66, 1.2, 0.03, 'rgba(42,32,25,0.6)');
+        if (apex[1] > 0 && S.t - (S.probes['fired'] ?? 0) > 0.5) {
+          line(c, [apex[0] - 0.05, apex[1] - 0.03, apex[0] + 0.05, apex[1] - 0.03], 'rgba(196,60,40,0.75)', LW * 0.7);
+          c.setLineDash([0.012, 0.012]);
+          line(c, [apex[0], apex[1] - 0.03, ox + 0.7, apex[1] - 0.03], 'rgba(196,60,40,0.4)', LW * 0.4);
+          c.setLineDash([]);
+        }
         // latch
         box(c, at(REST - 0.035, -0.11)[0] - 0.02, at(REST - 0.035, -0.11)[1] - 0.01, fired ? 0.02 : 0.045, 0.02, COL.brass, 0.004, LW * 0.6);
       },

@@ -94,11 +94,11 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     disc(c, 0.03, 0.05, 0.01, '#fbf6ee', LW * 0.6);
   } else if (type === 'bob') {
     // a glass bauble on a string; `len` is the string's length in m (below zero: the bauble alone, hanging from the origin)
-    const col = len > 0.4 ? COL.teal : len > 0.2 || len < 0 ? '#c44a3a' : COL.mustard;
+    const col = Math.abs(len) > 0.4 ? COL.teal : Math.abs(len) > 0.2 ? '#c44a3a' : COL.mustard;
     const y = len < 0 ? 0 : 0.012;
     if (len >= 0) line(c, [0, y + 0.03, 0, y + 0.06], '#5a4630', LW * 0.7);
     box(c, -0.008, y + 0.022, 0.016, 0.012, COL.brass, 0.002, LW * 0.5);
-    disc(c, 0, y, 0.026, len < 0 ? '#c44a3a' : col, LW * 0.8);
+    disc(c, 0, y, 0.026, col, LW * 0.8);
     disc(c, -0.009, y + 0.009, 0.006, 'rgba(255,255,255,0.6)', 0);
     if (len >= 0) text(c, Math.round(len * 100) + ' cm', 0, y - 0.045, 0.022, INK);
   } else if (type === 'gears') {
@@ -121,6 +121,17 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     c.lineWidth = LW * 0.6;
     c.stroke();
     text(c, len + ' g', 0, -0.04, 0.02, INK);
+  } else if (type === 'piston') {
+    // a glass cylinder with its piston; `len` is the area of the bore in cm² (drawn by its diameter)
+    const hw = 0.03 * Math.sqrt(len / 5);
+    c.fillStyle = 'rgba(96,156,204,0.35)';
+    c.fillRect(-hw, -0.03, 2 * hw, 0.03);
+    line(c, [-hw, 0.04, -hw, -0.03], 'rgba(42,32,25,0.75)', LW * 0.8);
+    line(c, [hw, 0.04, hw, -0.03], 'rgba(42,32,25,0.75)', LW * 0.8);
+    box(c, -hw + 0.002, 0, 2 * hw - 0.004, 0.012, '#59636b', 0.002, LW * 0.5);
+    line(c, [0, 0.012, 0, 0.03], '#59636b', LW * 1.2);
+    line(c, [-Math.min(hw, 0.016), 0.03, Math.min(hw, 0.016), 0.03], '#59636b', LW * 1.4);
+    text(c, len + ' cm²', 0, -0.05, 0.02, INK);
   } else if (type === 'wedge') {
     // the fulcrum of the lever: a block with a knife edge
     c.beginPath();

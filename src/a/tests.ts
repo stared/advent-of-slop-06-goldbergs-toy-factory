@@ -268,7 +268,17 @@ export function physTests(): Check[] {
       const w0 = G / 0.5;
       out.push(check('resonance: swing of a 50 cm pendulum shaken ±1 cm once a second, rad', amp, ((RES.A * w * w) / 0.5) / Math.hypot(w0 - w * w, RES.GAMMA * w), 0.02));
     }
-    out.push(check('pressure: rise of the far level of the U-tube under 80 g on 10 cm² (m / 2 ρ A), m', p['uRise']!, PRESS.rise(0.08), 0.02));
+    out.push(check('pressure: rise of the far level under 80 g on a 5 cm² piston, the open arm 5 cm² (m / ρ (A₁ + A₂)), m', p['uRise']!, 0.08 / (1000 * 10e-4), 0.02));
+    {
+      // the other two pistons, stepped on their own: the wide one makes too little pressure, the narrow one runs out of stroke
+      for (const [a1, want, what] of [[15e-4, 0.08 / (1000 * 20e-4), '15 cm²: m / ρ (A₁ + A₂)'], [1e-4, (PRESS.STROKE * 1e-4) / PRESS.A, '1 cm²: stroke × A₁ / A₂']] as [number, number, string][]) {
+        let x = 0;
+        let v = 0;
+        for (let i = 0; i < 5 / DT; i++) [x, v] = PRESS.step(x, v, a1, DT);
+        out.push(check(`pressure: rise of the far level under 80 g on ${what}, m`, x, want, 0.02));
+        out.push(check(`pressure: the same from PRESS.rise, m`, PRESS.rise(a1), want, 1e-6));
+      }
+    }
     out.push(check('RC: time for 330 µF to reach 63.2 % of 9 V through 10 kΩ, s', p['tDelay']!, DELAY.R * 330e-6, 0.005));
     out.push(check('gears 24 : 24: way of the cart in that time, nearly 10 cm/s times R C, m', p['cartAt']!, DELAY.V * DELAY.R * 330e-6, 0.02));
     out.push(check('lever 4 : 1: rise of the short arm when the long one drops 15 cm, m', p['rise']!, 0.1 * Math.asin(LEVER.DROP / 0.44), 0.05));

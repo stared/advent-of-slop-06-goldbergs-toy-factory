@@ -72,7 +72,7 @@ const ZX0 = (VW - (MW / 2) * ZK) / 2;
 let unlocked = Math.max(0, Number(localStorage.getItem('gtf-a-unl') ?? 0) || 0);
 let arrived = Math.max(0, Number(localStorage.getItem('gtf-a-arr') ?? 0) || 0);
 const dropT = new Map<Part, number>(); // seconds since a new piece began to fall into the tray
-const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22, wedge: 0.12, ecap: 0.12, gram: 0.11, gears: 0.16, bob: 0.13, horn: 0.2, float: 0.14, mirror: 0.22 };
+const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22, wedge: 0.12, ecap: 0.12, gram: 0.11, piston: 0.14, gears: 0.16, bob: 0.13, horn: 0.2, float: 0.14, mirror: 0.22 };
 function layoutTray(dt: number): void {
   const centre = camX + VW / 2;
   let view = 0;

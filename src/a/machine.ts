@@ -91,7 +91,7 @@ export function solution(): Placement[] {
   return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['res', 's'], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['fulc', 'f2'], ['penB', 'pen'], ['p1', 'h1'], ['p2', 'h2'], ['wB', 'ws'], ['sA', 'b'], ['gB', 'gs'], ['cB', 'cs']];
 }
 export function machineParts(): Part[] {
-  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), mkPart('bar', 'bar', 0, 0), mkPart('bulb', 'bulb', 0, 0), mkPart('res', 'res', 0, 0, 0.6), ...MIDS.flatMap((m) => m.parts()), mkPart('fulc', 'wedge', 0, 0), mkPart('penA', 'bob', 0, 0, 0.12), mkPart('penB', 'bob', 0, 0, 0.25), mkPart('penC', 'bob', 0, 0, 0.5), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13), mkPart('wA', 'gram', 0, 0, 40), mkPart('wB', 'gram', 0, 0, 80), mkPart('wC', 'gram', 0, 0, 160), mkPart('gA', 'gears', 0, 0, 1 / 3), mkPart('gB', 'gears', 0, 0, 1), mkPart('gC', 'gears', 0, 0, 3), mkPart('cA', 'ecap', 0, 0, 100), mkPart('cB', 'ecap', 0, 0, 330), mkPart('cC', 'ecap', 0, 0, 1000)];
+  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), mkPart('bar', 'bar', 0, 0), mkPart('bulb', 'bulb', 0, 0), mkPart('res', 'res', 0, 0, 0.6), ...MIDS.flatMap((m) => m.parts()), mkPart('fulc', 'wedge', 0, 0), mkPart('penA', 'bob', 0, 0, 0.12), mkPart('penB', 'bob', 0, 0, 0.25), mkPart('penC', 'bob', 0, 0, 0.5), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13), mkPart('wA', 'piston', 0, 0, 1), mkPart('wB', 'piston', 0, 0, 5), mkPart('wC', 'piston', 0, 0, 15), mkPart('gA', 'gears', 0, 0, 1 / 3), mkPart('gB', 'gears', 0, 0, 1), mkPart('gC', 'gears', 0, 0, 3), mkPart('cA', 'ecap', 0, 0, 100), mkPart('cB', 'ecap', 0, 0, 330), mkPart('cC', 'ecap', 0, 0, 1000)];
 }
 let slotCache: Slot[] | null = null;
 export function machineSlots(): Slot[] {
@@ -102,7 +102,7 @@ export function machineSlots(): Slot[] {
     ...LEVER.D1.map((d, i): Slot => ({ id: 'f' + (i + 1), x: 4.647 + L.T + d * Math.cos(LEVER.TILT), y: 1.08 - d * Math.sin(LEVER.TILT) - 0.035, a: 0, accepts: ['wedge'] })),
     { id: 'pen', x: 5.68 + L.T, y: 1.4, a: 0, accepts: ['bob'] },
     { id: 'h1', x: 5.3 + GAP + L.T, y: 1.5, a: 0, accepts: ['plate'] },
-    { id: 'ws', x: 6.06 + GAP + L.T, y: 1.41, a: 0, accepts: ['gram'] },
+    { id: 'ws', x: 6.06 + GAP + L.T, y: 1.2, a: 0, accepts: ['piston'] },
     { id: 'gs', x: 5.95 + GAP + G2 + L.T, y: 0.8, a: 0, accepts: ['gears'] },
     { id: 'cs', x: 6.68 + GAP + G2 + L.T, y: 1.02, a: 0, accepts: ['ecap'] },
     { id: 'h2', x: 5.3 + GAP + L.T, y: 1.54, a: 0, accepts: ['plate'] },
@@ -135,25 +135,29 @@ const GAP = 0.9;
 const G2 = 0.62;
 /** pressure: a weight on the piston of one arm of a U-tube pushes the water up the other, m g / A = ρ g h; a magnet on a float there has to come to rest at a reed switch */
 export const PRESS = {
-  A: 1e-3, // m², each arm
+  A: 5e-4, // m², the open arm
+  MW: 0.08, // kg, the weight on the thread
   RHO: 1000,
   LC: 0.5, // m of water in the tube
   MP: 0.05, // kg, piston and float
   ZETA: 0.5, // damping of the column
   DROP: 0.03, // m the weight falls when its thread burns
-  REED: 0.04, // m above the resting level
-  BAND: 0.01, // m either way within which the reed closes
+  STROKE: 0.15, // m the piston can go down before it stands on the bend
+  REED: 0.08, // m above the resting level
+  BAND: 0.012, // m either way within which the reed closes
   HOLD: 0.5, // s it has to stay closed
-  RIM: 0.06, // m above the resting level: the open arm ends there
-  /** m the far level rises under a weight of m kg */
-  rise: (m: number): number => m / (2 * PRESS.RHO * PRESS.A),
-  /** one step of the column: x is the rise of the far level */
-  step: (x: number, v: number, m: number, dt: number): [number, number] => {
-    const M = PRESS.RHO * PRESS.A * PRESS.LC + PRESS.MP + m;
-    const k = 2 * PRESS.RHO * G * PRESS.A;
+  RIM: 0.12, // m above the resting level: the open arm ends there
+  /** m the far level rises when the weight stands on a piston of a1 m²: Pascal, m g / a1 = ρ g (rise + sink), and what leaves one arm enters the other; a narrow piston runs out of stroke first */
+  rise: (a1: number): number => Math.min(PRESS.MW / (PRESS.RHO * (a1 + PRESS.A)), (PRESS.STROKE * a1) / PRESS.A),
+  /** one step of the column: x is the rise of the far level, the piston of a1 m² sinks x A / a1 */
+  step: (x: number, v: number, a1: number, dt: number): [number, number] => {
+    const q = PRESS.A / a1;
+    const M = PRESS.RHO * PRESS.A * PRESS.LC + (PRESS.MP + PRESS.MW) * q * q;
+    const k = PRESS.RHO * G * PRESS.A * (1 + q);
     const c = 2 * PRESS.ZETA * Math.sqrt(k * M);
-    const nv = v + (dt * (m * G - k * x - c * v)) / M;
-    return [x + dt * nv, nv];
+    const nv = v + (dt * (PRESS.MW * G * q - k * x - c * v)) / M;
+    const nx = x + dt * nv;
+    return nx * q > PRESS.STROKE ? [PRESS.STROKE / q, 0] : [nx, nv];
   },
 };
 /** the delay: the strip closes a contact; the cart with the box starts, and a capacitor charges through a resistor until the relay of the claw pulls */
@@ -382,7 +386,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const HAN = { STEP: 0.22, THREAD: 0.45 }; // s from one wick to the next; s for the flame to burn through the thread
   let hanAt = -1;
   let hanDone = false;
-  const gram = parts.find((p) => p.slot === 'ws');
+  const pist = parts.find((p) => p.slot === 'ws');
   const UX = 5.86 + GAP + T; // the left edge of the U-tube's bay
   let ux = 0; // m the far level has risen
   let uv = 0;
@@ -428,6 +432,24 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   let lid = 0;
   S.scribbles.push(['a = 5/7 · g · sin θ', 0.6, 1.72, 0.036], ['m g h = ½ m v² + ½ I ω²', 1.75, 1.45, 0.036], ['P = U · I = m g v', 3.1, 1.66, 0.036], ['F₁ d₁ = F₂ d₂', 4.97 + T, 1.27, 0.032], ['T = 2π √(L / g)', 5.68 + T, 0.78, 0.032], ['m g / A = ρ g h', 6.17 + GAP + T, 1.63, 0.03], ['V = V₀ (1 − e^(−t / RC))', 6.56 + GAP + G2 + T, 0.7, 0.026], ['T · V ^ (γ−1) = const', 5.5 + GAP + T, 1.74, 0.034], ['α brass > α steel', 6.38 + GAP + G2 + T, 1.6, 0.03]);
   S.probes['gate'] = spawn;
+  {
+    // chalk dust behind the ball: the last three seconds of its way; when a run comes to a stop short of the lever, they stay on the paper
+    const trail: number[] = [];
+    let last = -1;
+    S.ents.push({
+      update: () => {
+        const h = S.hero;
+        if (!h || S.t - last < 0.04 || Math.hypot(h.vx, h.vy) < 0.06) return;
+        last = S.t;
+        trail.push(h.x, h.y);
+        if (trail.length > 150) trail.splice(0, 2);
+      },
+      draw: (c) => {
+        if ((S.probes['gate'] ?? 0) >= LEVER_G) return;
+        for (let i = 0; i < trail.length; i += 2) disc(c, trail[i]!, trail[i + 1]!, 0.005, `rgba(150,70,40,${(0.12 + (0.3 * i) / trail.length).toFixed(3)})`, 0);
+      },
+    });
+  }
   S.probes['stage'] = spawn; // the furthest stage the chain has reached: its parts come to the tray
 
   S.ents.push({
@@ -518,16 +540,18 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         }
         const since = S.t - hanAt - 4 * HAN.STEP - HAN.THREAD; // s since the thread burnt through
         const fallT = Math.sqrt((2 * PRESS.DROP) / G);
-        if (gram && since >= 0) {
-          const m = gram.len / 1000;
+        if (pist && since >= 0) {
+          const a1 = pist.len * 1e-4;
+          const q = PRESS.A / a1;
           if (!landed && since >= fallT) {
             // the weight lands on the piston and stays: its momentum goes into the whole column
             landed = true;
-            uv = (m * G * fallT) / (PRESS.RHO * PRESS.A * PRESS.LC + PRESS.MP + m);
+            uv = (PRESS.MW * G * fallT * q) / (PRESS.RHO * PRESS.A * PRESS.LC + (PRESS.MP + PRESS.MW) * q * q);
             if (!S.quiet) fx.click(0.5, 300, 0.05);
           }
           if (landed) {
-            [ux, uv] = PRESS.step(ux, uv, m, dt);
+            [ux, uv] = PRESS.step(ux, uv, a1, dt);
+            if (ux * q >= PRESS.STROKE - 1e-6) S.probes['bottom'] = S.t;
             if (ux > PRESS.RIM) {
               // over the rim of the open arm: the water runs out
               ux = PRESS.RIM;
@@ -537,6 +561,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
             }
             uT += dt;
             S.probes['uRise'] = ux;
+            S.probes['uPeak'] = Math.max(S.probes['uPeak'] ?? 0, ux);
             reedT = Math.abs(ux - PRESS.REED) < PRESS.BAND ? reedT + dt : 0;
             if (reedT > PRESS.HOLD && burn < 0) {
               burn = 0; // the reed has closed: the glow wire lights the log under the strip
@@ -546,7 +571,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
             }
           }
         }
-        if (!(since < 0 || (gram && (!landed || uT < 2.5)))) hanDone = true;
+        if (!(since < 0 || (pist && (!landed || uT < 2.5)))) hanDone = true;
       }
       if (burn >= 0 && burn < 1) {
         // the strip warms towards the flame's temperature
@@ -714,6 +739,9 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         line(c, [tx + 0.03, y0, tx + 0.075, y0], 'rgba(42,32,25,0.5)', LW * 0.4);
         line(c, [tx + 0.03, y0 + LEVER.NEED, tx + 0.075, y0 + LEVER.NEED], COL.red, LW * 0.6);
         text(c, '2 cm', tx + 0.11, y0 + 0.01, 0.02, 'rgba(42,32,25,0.7)');
+        // a drag tick: how high the rod's head has come at most (short of the red line: the wedge is in the wrong place)
+        const mx = S.probes['rise'] ?? 0;
+        if (mx > 0.0015) line(c, [tx - 0.05, y0 + Math.min(mx, 0.05), tx - 0.018, y0 + Math.min(mx, 0.05)], COL.navy, LW * 0.9);
         disc(c, tx, top, 0.012, tipped ? COL.red : COL.brass, LW * 0.5);
         // the rod's cord to the latch of the crank
         const WX = RX - 0.26;
@@ -765,7 +793,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           c.save();
           c.translate(bx2, by2);
           c.rotate(th);
-          drawPart(c, 'bob', -1);
+          drawPart(c, 'bob', -bob.len);
           c.restore();
         } else line(c, [px, RY - 0.016, px, RY - 0.04], '#5a4630', LW * 0.7);
         sign(c, RX, 0.9, 'RESONANCE');
@@ -891,53 +919,65 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           // the thread over the last flame holds a weight over the piston of the U-tube
           const gone = threadGone();
           const x1 = UX + 0.2;
-          const x2 = UX + 0.42;
-          const Y0 = 1.25; // the resting level
+          const x2 = UX + 0.44;
+          const Y0 = 1.19; // the resting level
           const since = hanAt >= 0 ? S.t - hanAt - 4 * HAN.STEP - HAN.THREAD : -1;
           if (!gone) line(c, [HX + 0.14, 1.52, HX + 0.18, 1.375, x1 - 0.06, 1.56, x1, 1.56, x1, 1.45], lit(4) ? '#c44a3a' : '#8a6a3a', LW * 0.7);
           else line(c, [x1 - 0.06, 1.56, x1, 1.56, x1, 1.5], '#8a6a3a', LW * 0.7);
           disc(c, HX + 0.14, 1.52, 0.006, INK, 0);
           disc(c, x1 - 0.06, 1.56, 0.01, COL.brass, LW * 0.5);
           disc(c, x1, 1.56, 0.01, COL.brass, LW * 0.5);
-          // water, glass, piston, float
-          const w = 0.02;
+          // water, glass, piston, float; the piston's arm is as wide as the cylinder that was put in
+          const w = 0.03;
+          const w1 = pist ? w * Math.sqrt(pist.len / 5) : w;
+          const d1 = pist ? (ux * PRESS.A) / (pist.len * 1e-4) : 0; // the piston sinks by what the far level gains, times the ratio of the areas
           c.fillStyle = 'rgba(96,156,204,0.55)';
-          c.fillRect(x1 - w, 1.0, 2 * w, Y0 - ux - 1.0);
+          c.fillRect(x1 - w1, 1.0, 2 * w1, Y0 - d1 - 1.0);
           c.fillRect(x2 - w, 1.0, 2 * w, Y0 + ux - 1.0);
-          c.fillRect(x1 - w, 1.0 - 2 * w, x2 - x1 + 2 * w, 2 * w);
+          c.fillRect(x1 - w1, 1.0 - 2 * w, x2 - x1 + w1 + w, 2 * w);
           const glass = 'rgba(42,32,25,0.75)';
-          line(c, [x1 - w, 1.46, x1 - w, 1.0 - 2 * w, x2 + w, 1.0 - 2 * w, x2 + w, Y0 + PRESS.RIM], glass, LW * 0.8);
-          line(c, [x1 + w, 1.46, x1 + w, 1.0, x2 - w, 1.0, x2 - w, Y0 + PRESS.RIM], glass, LW * 0.8);
-          box(c, x1 - w + 0.002, Y0 - ux, 2 * w - 0.004, 0.012, '#59636b', 0.002, LW * 0.5);
-          line(c, [x1, Y0 - ux + 0.012, x1, Y0 - ux + 0.03], '#59636b', LW * 1.2);
-          line(c, [x1 - 0.016, Y0 - ux + 0.03, x1 + 0.016, Y0 - ux + 0.03], '#59636b', LW * 1.4);
+          line(c, [x1 - w1, 1.4, x1 - w1, 1.0 - 2 * w, x2 + w, 1.0 - 2 * w, x2 + w, Y0 + PRESS.RIM], glass, LW * 0.8);
+          line(c, [x1 + w1, 1.4, x1 + w1, 1.0, x2 - w, 1.0, x2 - w, Y0 + PRESS.RIM], glass, LW * 0.8);
+          if (pist) {
+            box(c, x1 - w1 + 0.002, Y0 - d1, 2 * w1 - 0.004, 0.012, '#59636b', 0.002, LW * 0.5);
+            line(c, [x1, Y0 - d1 + 0.012, x1, Y0 - d1 + 0.03], '#59636b', LW * 1.2);
+            line(c, [x1 - 0.016, Y0 - d1 + 0.03, x1 + 0.016, Y0 - d1 + 0.03], '#59636b', LW * 1.4);
+            text(c, pist.len + ' cm²', x1, 0.925, 0.02, 'rgba(42,32,25,0.75)');
+            // the stop: lower than this the piston cannot go
+            line(c, [x1 - w1 - 0.012, Y0 - PRESS.STROKE, x1 - w1, Y0 - PRESS.STROKE], S.probes['bottom'] ? COL.red : glass, LW * 0.9);
+            line(c, [x1 + w1, Y0 - PRESS.STROKE, x1 + w1 + 0.012, Y0 - PRESS.STROKE], S.probes['bottom'] ? COL.red : glass, LW * 0.9);
+          }
           box(c, x2 - w + 0.003, Y0 + ux - 0.006, 2 * w - 0.006, 0.02, '#e9dcc0', 0.003, LW * 0.5);
-          box(c, x2 - 0.008, Y0 + ux - 0.002, 0.016, 0.006, COL.red, 0, LW * 0.3); // the magnet
+          box(c, x2 - 0.012, Y0 + ux - 0.002, 0.024, 0.008, COL.red, 0, LW * 0.3); // the magnet
           if (spilled) for (let q = 0; q < 3; q++) disc(c, x2 + w + 0.012 + q * 0.006, Y0 + PRESS.RIM - ((S.t * 0.5 + q * 0.13) % 0.3), 0.005, 'rgba(96,156,204,0.8)', 0);
-          // the weight: on its thread, falling, or on the piston
-          if (gram) {
-            const wy = !gone ? 1.41 : !landed ? 1.41 - 0.5 * G * since * since : Y0 - ux + 0.06;
+          // the 80 g weight: on its thread, falling, or on the piston (with no piston under it, it drops into the water)
+          {
+            const rest = pist ? Y0 - d1 + 0.05 : 1.05;
+            const wy = !gone ? 1.41 : Math.max(rest, 1.41 - 0.5 * G * since * since);
             c.save();
             c.translate(x1, wy);
-            drawPart(c, 'gram', gram.len);
+            drawPart(c, 'gram', PRESS.MW * 1000);
             c.restore();
           }
-          // cm marks on the open arm, the reed switch at 4 cm, its wire to the glow wire in the log
-          for (let q = 0; q <= 6; q++) {
-            line(c, [x2 + w + 0.004, Y0 + q * 0.01, x2 + w + (q % 2 ? 0.012 : 0.02), Y0 + q * 0.01], 'rgba(42,32,25,0.6)', LW * 0.4);
-            if (q % 2 === 0) text(c, String(q), x2 + w + 0.034, Y0 + q * 0.01, 0.018, 'rgba(42,32,25,0.75)');
+          // cm marks beside the open arm, the reed switch at 8 cm, its wires to the glow wire in the log
+          for (let q = 0; q <= 12; q++) {
+            line(c, [x2 - w - 0.004, Y0 + q * 0.01, x2 - w - (q % 2 ? 0.012 : 0.022), Y0 + q * 0.01], 'rgba(42,32,25,0.6)', LW * 0.4);
+            if (q % 4 === 0) text(c, String(q), x2 - w - 0.04, Y0 + q * 0.01, 0.022, 'rgba(42,32,25,0.8)');
           }
-          text(c, 'cm', x2 + w + 0.036, Y0 - 0.02, 0.018, 'rgba(42,32,25,0.75)');
+          text(c, 'cm', x2 - w - 0.04, Y0 - 0.025, 0.02, 'rgba(42,32,25,0.75)');
+          // a drag mark: the highest the float has come
+          const pk = S.probes['uPeak'] ?? 0;
+          if (pk > 0.004) line(c, [x2 - w - 0.03, Y0 + pk, x2 - w - 0.002, Y0 + pk], COL.red, LW * 0.8);
           const on = burn >= 0;
           const ry = Y0 + PRESS.REED;
-          box(c, x2 - w - 0.05, ry - PRESS.BAND, 0.04, 2 * PRESS.BAND, on ? COL.mustard : '#cfd6da', 0.004, LW * 0.6);
-          line(c, [x2 - w - 0.044, ry, x2 - w - 0.016, ry + (on ? 0 : 0.006)], INK, LW * 0.5);
+          box(c, x2 + w + 0.008, ry - PRESS.BAND, 0.045, 2 * PRESS.BAND, on ? COL.mustard : '#cfd6da', 0.004, LW * 0.6);
+          line(c, [x2 + w + 0.014, ry, x2 + w + 0.046, ry + (on ? 0 : 0.007)], INK, LW * 0.5);
           const cu = '#b5653a';
-          line(c, [x2 - w - 0.03, ry + PRESS.BAND, x2 - w - 0.03, 1.5, UX + G2 + 0.09, 1.5, UX + G2 + 0.09, 1.325], cu, LW * 0.6);
-          line(c, [x2 - w - 0.03, ry - PRESS.BAND, x2 - w - 0.03, 1.12, UX + G2 + 0.12, 1.12, UX + G2 + 0.12, 1.262], cu, LW * 0.6);
-          line(c, [UX + 0.52, 1.105, UX + 0.52, 1.135], INK, LW * 1.4); // a cell in the wire
-          line(c, [UX + 0.53, 1.095, UX + 0.53, 1.145], INK, LW * 0.6);
-          text(c, 'A = 10 cm²', (x1 + x2) / 2, 0.925, 0.02, 'rgba(42,32,25,0.75)');
+          line(c, [x2 + w + 0.03, ry + PRESS.BAND, x2 + w + 0.03, 1.37, UX + G2 + 0.09, 1.37, UX + G2 + 0.09, 1.325], cu, LW * 0.6);
+          line(c, [x2 + w + 0.03, ry - PRESS.BAND, x2 + w + 0.03, 1.2, UX + G2 + 0.12, 1.2, UX + G2 + 0.12, 1.262], cu, LW * 0.6);
+          line(c, [UX + 0.6, 1.185, UX + 0.6, 1.215], INK, LW * 1.4); // a cell in the wire
+          line(c, [UX + 0.61, 1.175, UX + 0.61, 1.225], INK, LW * 0.6);
+          text(c, '5 cm²', x2, 0.925, 0.02, 'rgba(42,32,25,0.75)');
           sign(c, UX + 0.31, 0.84, 'PRESSURE');
         }
         // a small Yule log on an iron bracket is the heat under the strip

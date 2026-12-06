@@ -3,8 +3,9 @@
 Day 6 of [Advent of AI Slop](https://advent-of-slop.quesma.com), December 2026. Demos of one idea, a toy factory
 built as a Rube Goldberg machine, to pick from:
 
-- [`/a/`](a/): a side-view contraption with real physics (rolling bodies, adiabatic compression in a fire piston,
-  circuits, light, water), built as one chain where the player places a few parts.
+- [`/a/`](a/): one long side-view machine with real physics, one ball through 15 stages (gravity, energy,
+  electricity, spring, flight, pulley, buoyancy, light, lever, resonance, adiabatic fire piston, a hanukkiah,
+  pressure, heat, gears with an RC delay), each with a small puzzle, ending in a boxed gift.
 - [`/c/`](c/): a meme factory in December, one long line from raw concepts to wrapped meme toys, with things to
   find by clicking, and winter holidays of many traditions.
 - [`/b/`](b/): a belt factory with boxes inside boxes and time portals. Halted, kept for its ideas.

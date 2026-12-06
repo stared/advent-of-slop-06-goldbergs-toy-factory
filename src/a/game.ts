@@ -23,7 +23,7 @@ export const COL = {
   green: '#5d9b4c',
 };
 
-export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float' | 'strip' | 'stripR' | 'spring' | 'weight' | 'res' | 'wedge' | 'ecap' | 'horn' | 'bob' | 'gears' | 'gram';
+export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float' | 'strip' | 'stripR' | 'spring' | 'weight' | 'res' | 'wedge' | 'ecap' | 'horn' | 'bob' | 'gears' | 'gram' | 'piston';
 export interface Part {
   id: string;
   type: PartType;
@@ -159,15 +159,17 @@ export function dial(c: Ctx, x: number, y: number, r: number, value: number, min
   if (o.peak !== undefined && o.peak > min + (max - min) * 0.02) {
     // drag pointer: stays at the highest reading
     const a = ang(o.peak);
+    // a ghost of the needle where it stood highest, so a reading that fell back can still be read
+    if (Math.abs(o.peak - value) > (max - min) * 0.04) line(c, [x, y, x + Math.cos(a) * r * 0.74, y + Math.sin(a) * r * 0.74], 'rgba(196,60,40,0.5)', LW * 0.7);
     c.save();
     c.translate(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86);
     c.rotate(a);
     c.beginPath();
-    c.moveTo(-r * 0.2, 0);
-    c.lineTo(0, r * 0.07);
-    c.lineTo(0, -r * 0.07);
+    c.moveTo(-r * 0.3, 0);
+    c.lineTo(0, r * 0.1);
+    c.lineTo(0, -r * 0.1);
     c.closePath();
-    c.fillStyle = COL.navy;
+    c.fillStyle = COL.red;
     c.fill();
     c.restore();
   }
