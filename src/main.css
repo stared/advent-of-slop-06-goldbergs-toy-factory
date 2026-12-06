@@ -1,0 +1,17 @@
+html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden; font-family: ui-monospace, Menlo, monospace; }
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.belt { display: flex; gap: 4vw; align-items: flex-end; }
+.crate {
+  position: relative; width: 26vw; max-width: 380px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
+  background: hsl(var(--hue) 45% 28%); border: 4px solid hsl(var(--hue) 60% 55%); box-shadow: 0 10px 0 #0008;
+  text-decoration: none; color: #fff; transition: transform .15s; animation: bob 2.4s ease-in-out infinite;
+}
+.crate:nth-child(2) { animation-delay: -.8s; } .crate:nth-child(3) { animation-delay: -1.6s; }
+.crate:hover { transform: translateY(-14px) rotate(-1.5deg) scale(1.04); }
+.shot { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: .85; }
+.icon { position: absolute; right: 8px; bottom: 4px; font-size: 3vw; filter: drop-shadow(0 2px 0 #000a); }
+.letter { position: absolute; left: 10px; top: 4px; font-size: 4vw; font-weight: 900; text-shadow: 0 3px 0 #000a; }
+.rollers { width: 100%; height: 26px; margin-top: 14px; background: repeating-linear-gradient(90deg, #333a 0 22px, #555a 22px 44px); animation: roll 1s linear infinite; }
+@keyframes roll { to { background-position: 44px 0; } }
+@keyframes bob { 50% { translate: 0 -5px; } }
+@media (max-width: 700px) { .belt { flex-direction: column; align-items: center; } .crate { width: 70vw; } .letter { font-size: 9vw; } .icon { font-size: 8vw; } }
