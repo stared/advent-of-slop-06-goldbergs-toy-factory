@@ -56,12 +56,19 @@ export function resetFound() {
 }
 
 export function hit(wx: number, wy: number): Meme | undefined {
+  // moving things pass over fixed things. When several are under the pointer, the one not found yet wins,
+  // so nothing can hide another thing for good; otherwise the one drawn last
+  let first: Meme | undefined;
   for (let i = memes.length - 1; i >= 0; i--) {
     const m = memes[i] as Meme;
     if (!m.click && !m.count) continue;
     if (m.enabled && !m.enabled()) continue;
-    if (wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h) return m;
+    if (wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h) {
+      if (m.count && !m.found && m.click) return m;
+      first ??= m;
+    }
   }
+  if (first) return first;
   // a fat finger's worth of slack around small things: 10 screen pixels
   const pad = 10 / cam.z;
   for (let i = memes.length - 1; i >= 0; i--) {

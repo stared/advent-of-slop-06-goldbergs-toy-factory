@@ -24,6 +24,7 @@ add({
   draw(c, _m, a) {
     plat(c, 612, CW, 110);
     R(c, 624, 968, 4, 62, '#444'); R(c, 614, 962, 24, 18, '#f4f1ea'); // softbox
+    R(c, 688, CW - 22, 24, 2, '#c9c4d6'); R(c, 699, CW - 20, 2, 20, '#8d99ae'); R(c, 694, CW - 32, 14, 10, '#adb5bd'); R(c, 694, CW - 23, 16, 1.5, '#6c757d'); // his laptop
     // an old man with a mug: the mouth smiles, the brows do not
     person(c, 668, CW, { s: 1.05, shirt: '#8d99ae', hair: '#e2e2e2', brow: 'sad', mouth: 'grin', ra: a < 2.5 ? 1.9 : 1.2 });
     em(c, '☕', a < 2.5 ? 691 : 690, CW - (a < 2.5 ? 48 : 36), 9);

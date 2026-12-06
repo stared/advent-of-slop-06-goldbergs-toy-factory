@@ -6,7 +6,7 @@ import { frame, wob, ease } from './kit';
 add({
   id: 'sleigh', icon: '🛷', x: 0, y: 150, w: 170, h: 50, always: true,
   draw(c, m, a) {
-    const x = ((T.now * 55 + 2600) % 5600) - 300;
+    const x = ((T.now * 55 + 2600) % 4800) + 40; // always over the world, so it can always be caught
     const y = 190 + Math.sin(T.now * 0.7) * 14;
     m.x = x - 20; m.y = y - 28;
     for (let i = 0; i < 3; i++) em(c, '🐕', x + 70 + i * 28, y - 4 + Math.sin(T.now * 6 + i) * 3, 18, 0, true);

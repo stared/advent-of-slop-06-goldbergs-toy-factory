@@ -1,7 +1,7 @@
 // The assembly line: items ride from node to node and are changed by the machines on the way.
 import { type C2D, IMPACT, R, T, em, pick, rnd, sfx, tone, txt, visible, floatText, burst, firework } from './engine';
 import { BR, floorY } from './world';
-import { memes } from './memes';
+import { memes, nudge } from './memes';
 
 export const BY1 = floorY(1) - 60;
 export const BY2 = floorY(2) - 60;
@@ -162,7 +162,7 @@ const snd = (it: Item, f: () => void) => {
 export const N: Record<string, Nd> = {
   photo: {
     x: 760, y: BY1, next: () => 'press',
-    arrive: (it) => { it.card = true; ev.photo = T.now; renderItem(it); snd(it, sfx.click); return 0.25; },
+    arrive: (it) => { it.card = true; ev.photo = T.now; nudge('hidepain', 0.2); renderItem(it); snd(it, sfx.click); return 0.25; },
   },
   press: {
     x: 1500, y: BY1, next: () => 'fryer',
@@ -177,7 +177,7 @@ export const N: Record<string, Nd> = {
     x: 2100, y: BY1, next: () => 'brain',
     arrive: (it) => {
       if (!S.fryer) return 0;
-      it.fried++; ev.fry = T.now; renderItem(it); snd(it, sfx.hiss);
+      it.fried++; ev.fry = T.now; nudge('saltbae'); renderItem(it); snd(it, sfx.hiss);
       return 0.7;
     },
   },
@@ -223,7 +223,7 @@ export const N: Record<string, Nd> = {
   },
   wrap: {
     x: 3310, y: BY3, next: () => 'ship',
-    arrive: (it) => { it.wrapped = true; ev.wrap = T.now; renderItem(it); snd(it, sfx.pop); return 0.5; },
+    arrive: (it) => { it.wrapped = true; ev.wrap = T.now; nudge('elves'); renderItem(it); snd(it, sfx.pop); return 0.5; },
   },
   chute: { x: 1700, y: BY3, next: () => 'chuteB' },
   chuteB: {
@@ -233,15 +233,15 @@ export const N: Record<string, Nd> = {
   ship: { x: 3760, y: BY3, next: () => (['rk', 'chat', 'aunt'] as const)[S.ship] ?? 'rk' },
   rk: {
     x: BR + 150, y: BY3, next: () => null,
-    arrive: (it) => { S.rocket++; S.shipped++; ev.ship = T.now; snd(it, sfx.pop); deliver(it, 0); },
+    arrive: (it) => { S.rocket++; S.shipped++; ev.ship = T.now; nudge('onedoesnot'); snd(it, sfx.pop); deliver(it, 0); },
   },
   chat: {
     x: 3880, y: 420, next: () => null,
-    arrive: (it) => { S.chat.push(it.spr); if (S.chat.length > 3) S.chat.shift(); S.shipped++; ev.ship = T.now; snd(it, sfx.ding); deliver(it, 1); },
+    arrive: (it) => { S.chat.push(it.spr); if (S.chat.length > 3) S.chat.shift(); S.shipped++; ev.ship = T.now; nudge('onedoesnot'); snd(it, sfx.ding); deliver(it, 1); },
   },
   aunt: {
     x: 4070, y: 430, next: () => null,
-    arrive: (it) => { S.aunt.push(it.spr); if (S.aunt.length > 6) S.aunt.shift(); S.shipped++; ev.ship = T.now; snd(it, sfx.pop); deliver(it, 2); },
+    arrive: (it) => { S.aunt.push(it.spr); if (S.aunt.length > 6) S.aunt.shift(); S.shipped++; ev.ship = T.now; nudge('onedoesnot'); snd(it, sfx.pop); deliver(it, 2); },
   },
 };
 
@@ -473,13 +473,13 @@ function chain(c: C2D) {
   // 6 JPEG: a wrapped gift on a rope drops as a weight and squashes the picture into blocks
   if (visible(3850, BY2 - 110, 130, 150)) {
     t = since('jpeg'); k = pulse(t, 0, 0.5);
-    R(c, 3899, BY2 - 110, 2, 30 + k * 34, '#c9c4d6'); R(c, 3888, BY2 - 80 + k * 34, 24, 18, '#c1121f'); R(c, 3898, BY2 - 80 + k * 34, 4, 18, '#ffd23f'); R(c, 3888, BY2 - 73 + k * 34, 24, 4, '#ffd23f');
-    if (t > 0.2 && t < 0.9) for (let i = 0; i < 6; i++) { const d = (t - 0.2) * 60; R(c, 3900 + Math.cos(i * 1.05) * d, BY2 - 24 - Math.abs(Math.sin(i * 1.05)) * d * 0.6, 4, 4, ['#ff5fa2', '#7df9ff', '#ffd23f'][i % 3] ?? '#fff'); }
+    R(c, 3800, BY2 - 98, 26, 3, '#3a3b48'); R(c, 3823, BY2 - 96, 2, 16 + k * 34, '#c9c4d6'); R(c, 3812, BY2 - 80 + k * 34, 24, 18, '#c1121f'); R(c, 3822, BY2 - 80 + k * 34, 4, 18, '#ffd23f'); R(c, 3812, BY2 - 73 + k * 34, 24, 4, '#ffd23f');
+    if (t > 0.2 && t < 0.9) for (let i = 0; i < 6; i++) { const d = (t - 0.2) * 60; R(c, 3824 + Math.cos(i * 1.05) * d, BY2 - 24 - Math.abs(Math.sin(i * 1.05)) * d * 0.6, 4, 4, ['#ff5fa2', '#7df9ff', '#ffd23f'][i % 3] ?? '#fff'); }
   }
   // REPOST: every repost gives the treadwheel a shove, and the parrot in it says the same thing again
   if (visible(2940, BY2 - 250, 130, 130)) {
     t = since('repost'); const ang = t < 3 ? (1 - Math.pow(1 - Math.min(1, t / 3), 3)) * 9 : 0;
-    const cx = 3000; const cy = BY2 - 200;
+    const cx = 3066; const cy = BY2 - 196;
     c.save(); c.translate(cx, cy); c.rotate(ang);
     for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); R(c, -2, 13, 4, 5, '#8d99ae'); R(c, -0.5, 0, 1, 14, '#5a5c6e'); }
     c.restore(); R(c, cx - 1, cy, 2, 70, '#3a3b48');
