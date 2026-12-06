@@ -23,7 +23,7 @@ export const COL = {
   green: '#5d9b4c',
 };
 
-export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float' | 'strip' | 'stripR' | 'spring';
+export type PartType = 'ramp' | 'plate' | 'bulb' | 'cap' | 'bar' | 'coil' | 'fulcrum' | 'tramp' | 'ball' | 'dominoes' | 'pend' | 'mirror' | 'float' | 'strip' | 'stripR' | 'spring' | 'weight' | 'res';
 export interface Part {
   id: string;
   type: PartType;
@@ -64,6 +64,22 @@ export function capsule(c: Ctx, x1: number, y1: number, x2: number, y2: number, 
   c.moveTo(x1, y1);
   c.lineTo(x2, y2);
   c.stroke();
+}
+/** looks that only the one long machine has */
+export const STYLE = { candy: false };
+/** a candy cane: white stick with red bands, and a crook at its first end when it is the higher one */
+export function candy(c: Ctx, x1: number, y1: number, x2: number, y2: number, r: number): void {
+  capsule(c, x1, y1, x2, y2, r, '#fbf6ee');
+  c.save();
+  c.lineCap = 'butt';
+  c.strokeStyle = COL.red;
+  c.lineWidth = Math.max(0.001, 2 * r - LW);
+  c.setLineDash([0.022, 0.034]);
+  c.beginPath();
+  c.moveTo(x1, y1);
+  c.lineTo(x2, y2);
+  c.stroke();
+  c.restore();
 }
 export function disc(c: Ctx, x: number, y: number, r: number, fill: string, lw = LW): void {
   c.beginPath();

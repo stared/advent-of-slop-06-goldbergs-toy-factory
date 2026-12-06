@@ -1,13 +1,14 @@
 import { Circuit } from './circuit';
-import { COL, FLOOR, INK, LW, box, dial, disc, line, onPlank, text, type Ctx, type Part, type Sim, type Slot } from './game';
+import { COL, FLOOR, INK, LW, box, candy, dial, disc, line, onPlank, text, type Ctx, type Part, type Sim, type Slot } from './game';
 import { drawPart, mkPart, rampEnds } from './levels';
 import { fireModule } from './fire';
 import { Filament, drawBattery, drawWire, knifeSwitch, mkWire, type Wire } from './electric';
-import type { Body } from './phys';
+import { G, type Body } from './phys';
 import * as fx from './fx';
 
 // ---------------- the one machine: a single ball through every stage, left to right ----------------
 /** a stage built between the lift and the lever; it takes the ball at (ox, 1.22) and gives it back at (ox + w, 1.22) */
+export type Placement = [string, string] | [string, number, number, number];
 export interface Mid {
   name: string;
   w: number;
@@ -20,6 +21,8 @@ export interface Mid {
   spawn: [number, number];
   parts: () => Part[];
   slots: (ox: number) => Slot[];
+  /** a build that works: part id, then its slot or x, y, angle */
+  solve: (ox: number) => Placement[];
   build: (S: Sim, parts: Part[], ox: number, hero: Body, here: boolean) => void;
 }
 const MIDS: Mid[] = [];
@@ -44,6 +47,9 @@ function lay(): { T: number; names: string[]; ox: number[] } {
 export function stageIdx(name: string): number {
   return lay().names.indexOf(name);
 }
+export function stageNames(): string[] {
+  return lay().names;
+}
 export function stageCount(): number {
   return lay().names.length;
 }
@@ -65,7 +71,7 @@ export function stageX(): number[] {
   const L = lay();
   return [0.8, 2.2, 3.9, ...MIDS.map((m, k) => L.ox[k]! + m.at), 4.86 + L.T, 5.3 + L.T, 6.1 + L.T];
 }
-const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', bar: 'ELECTRICITY', bulb: 'ELECTRICITY', p1: 'FIRE', p2: 'FIRE', p3: 'FIRE', sA: 'HEAT', sB: 'HEAT' };
+const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', bar: 'ELECTRICITY', bulb: 'ELECTRICITY', res: 'ELECTRICITY', p1: 'FIRE', p2: 'FIRE', p3: 'FIRE', sA: 'HEAT', sB: 'HEAT' };
 /** the stage a part belongs to */
 export function stageOfPart(p: Part): number {
   const own = PART_STAGE[p.id];
@@ -77,14 +83,19 @@ export function stageOfPart(p: Part): number {
 export function gateOfPart(p: Part): number {
   return Math.min(lastGate(), stageOfPart(p));
 }
+/** one build of the whole machine that boxes the toy (for the tests, and for the first hint) */
+export function solution(): Placement[] {
+  const L = lay();
+  return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['res', 's'], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['p1', 'h1'], ['p2', 'h2'], ['sA', 'b']];
+}
 export function machineParts(): Part[] {
-  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), mkPart('bar', 'bar', 0, 0), mkPart('bulb', 'bulb', 0, 0), ...MIDS.flatMap((m) => m.parts()), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13)];
+  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), mkPart('bar', 'bar', 0, 0), mkPart('bulb', 'bulb', 0, 0), mkPart('res', 'res', 0, 0, 0.6), ...MIDS.flatMap((m) => m.parts()), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13)];
 }
 let slotCache: Slot[] | null = null;
 export function machineSlots(): Slot[] {
   const L = lay();
   slotCache ??= [
-    { id: 's', x: 3.9, y: 1.45, a: 0, accepts: ['bar', 'bulb'] },
+    { id: 's', x: 3.9, y: 1.45, a: 0, accepts: ['bar', 'bulb', 'res'] },
     ...MIDS.flatMap((m, k) => m.slots(L.ox[k]!)),
     { id: 'h1', x: 5.3 + L.T, y: 1.5, a: 0, accepts: ['plate'] },
     { id: 'h2', x: 5.3 + L.T, y: 1.54, a: 0, accepts: ['plate'] },
@@ -92,6 +103,16 @@ export function machineSlots(): Slot[] {
   ];
   return slotCache;
 }
+/** bimetal strip of two equal layers (Timoshenko): how far the free end moves when it is warmed by dT */
+export const STRIP = {
+  A_BRASS: 19e-6, // 1/K
+  A_STEEL: 12e-6,
+  H: 1e-3, // m, both layers together
+  L: 0.35, // m
+  DT: 150, // K over the candle
+  tip: (dT: number): number => ((3 * (19e-6 - 12e-6) * dT) / (2 * 1e-3)) * 0.35 ** 2 * 0.5,
+};
+export const LIFT = { U: 9, R_BAT: 0.5, R_MOT: 2, I_FUSE: 3, R_OK: 0.6 };
 const KM = 25; // N per A at the lift's rope = V per (m/s): motor constant over the drum radius
 
 function sign(c: Ctx, x: number, y: number, name: string): void {
@@ -118,7 +139,14 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   for (const p of parts) {
     if (!p.slot) continue;
     const e = rampEnds(p);
-    if (p.type === 'ramp') S.plank(e[0], e[1], e[2], e[3], 0.012, COL.mustard);
+    if (p.type === 'ramp') {
+      // the slide is a candy cane
+      S.plank(e[0], e[1], e[2], e[3], 0.012, COL.mustard).draw = (c) => {
+        candy(c, e[0], e[1], e[2], e[3], 0.012);
+        disc(c, e[0], e[1], 0.004, INK, 0);
+        disc(c, e[2], e[3], 0.004, INK, 0);
+      };
+    }
     if (p.type === 'tramp') {
       const t = S.plank(e[0], e[1], e[2], e[3], 0.012, '#e0607e');
       t.e = 0.88;
@@ -141,7 +169,8 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   S.latch = null;
 
   // ---- electricity: the ball closes the circuit of the lift it is standing on
-  const lift = S.slider(4.385, 0, 0, 1, 0.4, 0.6);
+  const FLY = 300; // kg: what the motor's flywheel and gears add to the inertia at the rope, so the motor takes a moment to get going
+  const lift = S.slider(4.385, 0, 0, 1, 0.4, 0.6 + FLY);
   lift.add(-0.085, 0.012, 0.085, -0.012, 0.012);
   lift.add(-0.089, 0.012, -0.089, 0.062, 0.008); // lip: the ball rolls in over it and cannot roll back out
   lift.layer = 2;
@@ -152,13 +181,13 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   lift.smax = 1.25;
   lift.tag = 'lift';
   if (spawn > EL) lift.s = lift.smax;
-  S.plank(4.5, FLOOR, 4.5, 1.215, 0.012, '#8a949b').e = 0; // felt-lined: the ball stops dead against it
+  S.plank(4.5, FLOOR, 4.5, 1.223, 0.012, '#8a949b').e = 0; // felt-lined: the ball stops dead against it
   const inSocket = parts.find((p) => p.slot === 's');
   const cir = new Circuit(4);
   const bat = cir.branch(0, 1, 0.5, 9);
   const sw = cir.branch(1, 2, 1e9);
-  const fil = inSocket?.type === 'bulb' ? new Filament() : null;
-  const s1 = cir.branch(2, 3, inSocket?.type === 'bar' ? 0.005 : fil ? fil.R0 : 1e9);
+  const fil = inSocket?.type === 'bulb' ? new Filament(2) : null; // a small lamp: 2 Ω cold, some 15 Ω white-hot
+  const s1 = cir.branch(2, 3, inSocket?.type === 'bar' ? 0.005 : inSocket?.type === 'res' ? inSocket.len : fil ? fil.R0 : 1e9);
   const mot = cir.branch(3, 0, 2, 0, 0.01);
   let closed = spawn > EL;
   let closedAt = -1;
@@ -192,8 +221,9 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const SX = 5.9 + T; // clamp of the strip
   const SY = 1.45;
   const SL = 0.35;
-  const bend = (): number => (strip ? (strip.type === 'strip' ? -1 : 1) * 0.09 * Math.max(0, burn) : 0); // of the tip, m; brass on top: down
+  const bend = (): number => (strip ? (strip.type === 'strip' ? -1 : 1) * STRIP.tip(STRIP.DT * Math.max(0, burn)) : 0); // of the tip, m; brass on top: down
   let dropped = false;
+  let rung = false;
   // ---- fire: the hammer falls on the fire piston; the tinder lights the fuse
   const fire = fireModule(S, {
     X: 5.3 + T,
@@ -246,7 +276,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       cir.step(dt);
       fil?.step(s1.i, dt);
       // the rope pulls with the motor's torque; nothing but the current holds the platform at the top
-      lift.force += KM * mot.i - 2 * lift.sv;
+      lift.force += KM * mot.i - 2 * lift.sv + FLY * G; // (the flywheel has inertia but no weight)
       fuseHeat += (dt * ((bat.i / I_FUSE) ** 2 - fuseHeat)) / 0.04;
       if (!melted && fuseHeat > 1) {
         melted = true;
@@ -259,9 +289,11 @@ export function buildMachine(S: Sim, parts: Part[]): void {
       }
       for (const w of wires) w.phase += w.cur() * 0.12 * dt;
       iPeak = Math.max(iPeak, bat.i);
+      S.probes['Ipeak'] = iPeak;
       S.probes['I'] = bat.i;
       S.probes['lift'] = lift.s;
-      if (mot.i > 0.3 && lift.s < lift.smax - 0.002) S.keepAlive();
+      if (mot.i > 0.3 && lift.s < lift.smax - 0.002 && Math.abs(lift.sv) > 0.004) S.keepAlive();
+      if (fil && closed && fil.T < 1500 && !melted) S.keepAlive(); // the lamp is still warming up
       if (!S.quiet) fx.setHum(40 + Math.abs(lift.sv) * 300, Math.min(0.1, Math.abs(mot.i) * 0.04 * (lift.s < lift.smax - 0.002 ? 1 : 0)));
       if (burn >= 0 && burn < 1) {
         // the strip warms towards the flame's temperature
@@ -272,6 +304,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         if (!dropped && bend() < -0.06) {
           dropped = true;
           S.probes['dropped'] = S.t;
+          S.probes['dTdrop'] = STRIP.DT * burn; // K above the room when the ring slid off
           claw.release();
         }
       }
@@ -292,6 +325,55 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         disc(c, 5.16 + T, 1.72, 0.012, COL.brass, LW * 0.5);
         disc(c, 5.49 + T, 1.72, 0.012, COL.brass, LW * 0.5);
       }
+      {
+        // the bell over the box: it rings when the gift is in
+        const bx = 6.5 + T;
+        const by = 1.36;
+        const since = S.won ? S.t - S.wonAt : -1;
+        if (S.won && !rung) {
+          rung = true;
+          if (!S.quiet) {
+            fx.tone(1318, 1.6, 'sine', 0.16, 0, 1318);
+            fx.tone(2637, 1.2, 'sine', 0.06, 0.01, 2637);
+            fx.tone(1318, 1.4, 'sine', 0.12, 0.45, 1318);
+          }
+        }
+        const sw = since >= 0 ? 0.5 * Math.sin(since * 9) * Math.exp(-since * 0.9) : 0;
+        line(c, [bx - 0.08, by + 0.12, bx, by + 0.12, bx, by + 0.085], '#59636b', LW * 1.4);
+        c.save();
+        c.translate(bx, by + 0.085);
+        c.rotate(sw);
+        c.beginPath();
+        c.moveTo(-0.012, 0);
+        c.quadraticCurveTo(-0.04, -0.02, -0.042, -0.075);
+        c.lineTo(-0.056, -0.09);
+        c.lineTo(0.056, -0.09);
+        c.lineTo(0.042, -0.075);
+        c.quadraticCurveTo(0.04, -0.02, 0.012, 0);
+        c.closePath();
+        c.fillStyle = COL.brass;
+        c.fill();
+        c.strokeStyle = INK;
+        c.lineWidth = LW * 0.8;
+        c.stroke();
+        disc(c, 0.02 * Math.sin(since >= 0 ? since * 9 + 1 : 0) * (since >= 0 ? Math.exp(-since * 0.9) : 0), -0.098, 0.012, '#8a6a2a', LW * 0.6);
+        c.restore();
+        // a star on top of the claw's rail
+        c.save();
+        c.translate(6.25 + T, 1.72);
+        c.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const rr = k % 2 ? 0.02 : 0.048;
+          c.lineTo(Math.sin((k * Math.PI) / 5) * rr, Math.cos((k * Math.PI) / 5) * rr);
+        }
+        c.closePath();
+        c.fillStyle = '#ffd35a';
+        c.fill();
+        c.strokeStyle = INK;
+        c.lineWidth = LW * 0.7;
+        c.stroke();
+        c.restore();
+      }
       // lift shaft
       line(c, [4.285, FLOOR, 4.285, 0.4], '#8a949b', LW * 1.4);
       for (const w of wires) drawWire(c, w, 1);
@@ -304,7 +386,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         drawPart(c, inSocket.type, 0, fil?.glow ?? 0);
         c.restore();
       }
-      dial(c, 3.3, 1.42, 0.1, bat.i, 0, 5, 'A', { ticks: [0, 1, 2, 3, 4, 5], peak: iPeak, red: I_FUSE });
+      dial(c, 3.3, 1.42, 0.1, bat.i, 0, 5, 'A', { ticks: [0, 1, 2, 3, 4, 5], peak: iPeak, red: I_FUSE, mark: ((0.6 + 0.88) * G) / KM }); // the mark: the current whose pull just carries platform and ball
       {
         // the fuse: a hair of wire in a glass tube, marked with what it stands
         const fx0 = 3.62;

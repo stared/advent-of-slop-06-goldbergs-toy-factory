@@ -4,6 +4,8 @@ import { Circuit } from './circuit';
 import { DT, Sim, type Part } from './game';
 import { A1_0, A2_0, CD, FH, HOSE, W1, W2, YB2, buildWater } from './water';
 import { N_GLASS, fresnel, trace } from './optics';
+import { LIFT, STRIP, buildMachine, machineParts, machineWidth, solution } from './machine';
+import { LIGHT, LOCK, PULLEY, SPRING } from './stages';
 
 export interface Check {
   name: string;
@@ -191,6 +193,40 @@ export function physTests(): Check[] {
     out.push(check('Archimedes: draft of cork (240 kg/m³), m', runWater(yb1, 240)['draft']!, 0.24 * FH, 0.005));
     out.push(check('Archimedes: draft of wood (700 kg/m³), m', runWater(yb1, 700)['draft']!, 0.7 * FH, 0.005));
     out.push(check('Archimedes: iron stays on the bottom, top of the block, m', runWater(yb1, 7870)['top']!, YB2 + FH, 0.01));
+  }
+
+  // 10. the one machine: run the known solution and compare each stage's numbers with its law
+  {
+    const runMachine = (swap: [string, string][] = []): Record<string, number> => {
+      const S = new Sim(machineWidth(), 0);
+      S.quiet = true;
+      const parts = machineParts();
+      for (const [id, a, b, ang] of solution()) {
+        const p = parts.find((q) => q.id === id)!;
+        if (typeof a === 'string') p.slot = a;
+        else Object.assign(p, { slot: 'free', x: a, y: b, a: ang });
+      }
+      for (const [id, slot] of swap) {
+        for (const q of parts) if (q.slot === slot) q.slot = null;
+        parts.find((q) => q.id === id)!.slot = slot;
+      }
+      buildMachine(S, parts);
+      for (const b of S.world.bodies) b.sync();
+      for (let i = 0; i < 40 / DT && !S.won; i++) S.step();
+      return { ...S.probes, won: S.won ? 1 : 0 };
+    };
+    const p = runMachine();
+    out.push(check('machine: the known solution boxes the toy', p['won']!, 1, 0));
+    const mm = SPRING.M + 0.88;
+    out.push(check('Hooke: speed of plunger and ball off a 1100 N/m spring pressed 12 cm, m/s', p['vLaunch']!, Math.sqrt((1100 * SPRING.X ** 2) / mm - 2 * G * SPRING.X * Math.cos(SPRING.TILT)), 0.01));
+    out.push(check('Atwood: tension of the thread with 1.5 kg against 1.18 kg, N', p['tension']!, PULLEY.tension(PULLEY.PAN + PULLEY.BALL, 1.5), 0.02));
+    out.push(check('Archimedes: draft of the cork block (0.96 kg) with the 0.88 kg ball aboard, m', p['draftBall']!, LOCK.draft(240 * LOCK.FW * LOCK.FH * LOCK.D + 0.88), 0.03));
+    out.push(check('reflection: photocell current with the beam turned straight up, A', p['cellAim']!, LIGHT.RESP * LIGHT.P * 0.95, 1e-6));
+    out.push(check('bimetal: warming at which the tip of a 35 cm brass-steel strip has moved 6 cm, K', p['dTdrop']!, 0.06 / STRIP.tip(1), 0.01));
+    out.push(check('lift: stall current through 0.6 Ω stays under the fuse, A', p['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT + LIFT.R_OK), 0.02));
+    const bar = runMachine([['bar', 's']]);
+    out.push(check('lift: switch-on current through the copper bar, A', bar['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT), 0.02));
+    out.push(check('lift: with the bar the fuse melts and the chain stops at the lift (gate)', bar['gate']!, 2, 0));
   }
   return out;
 }

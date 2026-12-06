@@ -1,9 +1,13 @@
 // the stages between the lift and the lever; each registers itself with the machine, in the order the ball meets them
-import { COL, INK, LW, box, disc, line, text, type Part, type Sim } from './game';
+import { COL, FLOOR, INK, LW, box, dial, disc, line, text, type Part, type Sim } from './game';
+import { drawPart } from './levels';
 import { mkPart } from './levels';
 import { addMid } from './machine';
 import { G, type Body } from './phys';
 import * as fx from './fx';
+import { drawMirror, trace, type Trace } from './optics';
+import { drawFloat } from './water';
+import { rampEnds } from './levels';
 
 // ---------------- spring: Hooke's law. A latched spring shoots the ball up to the next shelf ----------------
 export const SPRING = {
@@ -19,13 +23,14 @@ addMid({
   gate: (h, ox) => h.x > ox + 0.06 && h.y > 1.1 && h.y < 1.4,
   spawn: [0.1, 1.24],
   parts: () => [mkPart('spr-a', 'spring', 0, 0, 0.6), mkPart('spr-b', 'spring', 0, 0, 1.1), mkPart('spr-c', 'spring', 0, 0, 2)],
+  solve: () => [['spr-b', 'spr']],
   slots: (ox) => [{ id: 'spr', x: ox + 0.47, y: 0.8, a: Math.PI / 2 - SPRING.TILT, accepts: ['spring'] }],
   build: (S: Sim, parts: Part[], ox: number, _hero: Body, _here: boolean) => {
     const ux = Math.sin(SPRING.TILT);
     const uy = Math.cos(SPRING.TILT);
     // the ball comes off the lift's landing and rolls down into the cup
-    S.plank(ox + 0.0, 1.22, ox + 0.11, 1.205);
-    S.plank(ox + 0.11, 1.205, ox + 0.4, 1.03);
+    S.plank(ox + 0.0, 1.212, ox + 0.11, 1.2);
+    S.plank(ox + 0.11, 1.2, ox + 0.4, 1.03);
     // landing shelf, and a roof that catches a shot too strong
     S.plank(ox + 0.78, 1.42, ox + 1.5, 1.225);
     S.plank(ox + 0.95, 1.66, ox + 1.46, 1.6, 0.012, COL.woodDark);
@@ -109,6 +114,466 @@ addMid({
         line(c, [x + 0.06, y - 0.013, x + 0.06 + ux * 0.09, y - 0.013 + uy * 0.09], INK, LW * 2.4);
         line(c, [x + 0.06, y - 0.013, x + 0.06 + ux * 0.09, y - 0.013 + uy * 0.09], COL.red, LW * 1.2);
         disc(c, x, y - 0.02, 0.012, COL.steel, LW * 0.6);
+      },
+    });
+  },
+});
+
+// ---------------- pulley: Atwood's machine. A counterweight hauls the ball up on a thread that holds only so much ----------------
+export const PULLEY = {
+  PAN: 0.3, // kg
+  BALL: 0.88, // kg
+  T_MAX: 16, // N, what the thread stands
+  /** tension of the thread while both sides move freely */
+  tension: (m: number, M: number): number => (2 * m * M * G) / (m + M),
+  /** upward acceleration of the lighter side */
+  accel: (m: number, M: number): number => ((M - m) * G) / (m + M),
+};
+addMid({
+  name: 'PULLEY',
+  w: 1.36,
+  at: 0.85,
+  signY: 0.38,
+  gate: (h, ox) => h.x > ox + 0.06 && h.y > 1.1 && h.y < 1.45 && h.x < ox + 0.5,
+  spawn: [0.1, 1.26],
+  parts: () => [mkPart('pul-a', 'weight', 0, 0, 1), mkPart('pul-b', 'weight', 0, 0, 1.5), mkPart('pul-c', 'weight', 0, 0, 4)],
+  solve: () => [['pul-b', 'pul']],
+  slots: (ox) => [{ id: 'pul', x: ox + 0.81, y: 1.62, a: 0, accepts: ['weight'] }],
+  build: (S: Sim, parts: Part[], ox: number, _hero: Body, here: boolean) => {
+    const felt = (x1: number, y1: number, x2: number, y2: number, col = COL.wood): void => {
+      S.plank(ox + x1, y1, ox + x2, y2, 0.012, col).e = 0;
+    };
+    // down three felt-lined ramps, turning at each end
+    felt(0, 1.22, 0.58, 1.1);
+    felt(0.68, 0.96, 0.68, 1.3, '#8a949b');
+    felt(0.74, 0.9, 0.17, 0.79);
+    felt(0.06, 0.64, 0.06, 0.98, '#8a949b');
+    felt(0.04, 0.6, 0.975, 0.46);
+    felt(0.04, 0.6, 0.04, 0.7);
+    // the pan's shaft and the landing at the top
+    const PX = ox + 1.1;
+    const shaft = S.plank(ox + 1.215, FLOOR, ox + 1.215, 1.425, 0.012, '#8a949b'); // polished: the ball slides up along it
+    shaft.e = 0;
+    shaft.mu = 0.02;
+    S.plank(ox + 1.24, 1.423, ox + 1.36, 1.402); // (it ends 18 cm above the usual landing: the ball goes into the lock from above)
+    // every edge from the pan to the landing is lower than the one before: nowhere to come to rest
+    const weight = parts.find((p) => p.slot === 'pul');
+    const M = weight ? weight.len : 0;
+    const pan = S.slider(PX, 0, 0, 1, 0.4, PULLEY.PAN + M); // the counterweight moves with the pan: its inertia is the pan's too
+    pan.add(-0.085, 0.012, 0.085, -0.012, 0.012);
+    pan.add(-0.089, 0.012, -0.089, 0.062, 0.008);
+    pan.layer = 2;
+    pan.mask = 3;
+    pan.e = 0;
+    pan.mu = 0.8;
+    pan.smin = 0.4;
+    pan.smax = 1.47;
+    pan.frozen = true;
+    pan.tag = 'pan';
+    if (!here && M > 0) pan.s = pan.smax;
+    let armed = -1;
+    let released = !here;
+    let snapped = false;
+    let tension = 0;
+    let peak = 0;
+    let vPrev = 0;
+    let cwFall = 0; // m the weight has fallen on its own after the thread broke
+    let cwV = 0;
+    if (!here) pan.frozen = false;
+    S.button(ox + 1.201, 0.46, Math.PI, () => {
+      armed = S.t;
+    });
+    S.scribbles.push(['T = 2 m M g / (m + M)', ox + 0.36, 1.36, 0.03]);
+    const cwY = (): number => 1.62 - (pan.s - 0.4) - cwFall;
+    S.ents.push({
+      update: (dt) => {
+        if (armed >= 0 && !released) {
+          S.keepAlive();
+          if (S.t - armed > 0.5) {
+            released = true;
+            pan.frozen = false;
+            S.probes['panFree'] = S.t;
+            if (!S.quiet && M > 0) fx.click(0.6, 700, 0.05);
+          }
+        }
+        if (!released) return;
+        const a = (pan.sv - vPrev) / dt;
+        vPrev = pan.sv;
+        if (!snapped && M > 0) {
+          pan.force += 2 * M * G; // the weight pulls up with M g and no longer weighs on the pan: net (M − m) g on a mass of (M + m)
+          const moving = pan.s > pan.smin + 0.002 && pan.s < pan.smax - 0.004;
+          // the thread pulls the weight with M (g − a) while it falls
+          const T = moving ? M * (G - a) : Math.min(M * G, (PULLEY.PAN + (armed >= 0 ? PULLEY.BALL : 0)) * G);
+          tension += (T - tension) * Math.min(1, dt / 0.03);
+          if (moving) peak = Math.max(peak, tension);
+          S.probes['tension'] = peak;
+          if (moving && tension > PULLEY.T_MAX && pan.s < pan.smax - 0.05) {
+            snapped = true;
+            pan.m = PULLEY.PAN;
+            S.probes['snapped'] = S.t;
+            if (!S.quiet) {
+              fx.click(0.9, 3000, 0.03);
+              fx.spawn('spark', PX - 0.12, 1.66, 8, 0.6, '#d9c38a', 0.005, 0.4, -2, 0.5);
+            }
+          }
+          if (moving) S.keepAlive();
+        }
+        if (snapped) {
+          tension = 0;
+          if (cwY() > 0.6) {
+            cwV += G * dt;
+            cwFall += cwV * dt;
+            S.keepAlive();
+          }
+        }
+        S.probes['pan'] = pan.s;
+      },
+      draw: (c) => {
+        const wx = ox + 0.85;
+        // pulleys, thread, spring scale
+        for (const x of [PX, wx]) {
+          line(c, [x, 1.73, x, 1.79], '#59636b', LW * 1.4);
+          disc(c, x, 1.73, 0.04, '#c9d3da', LW * 0.7);
+          disc(c, x, 1.73, 0.008, INK, 0);
+        }
+        const y = cwY();
+        if (!snapped) line(c, [PX + 0.04, pan.s + 0.02, PX + 0.04, 1.73], '#8a6a3a', LW * 0.6);
+        if (!snapped) line(c, [PX, 1.77, wx, 1.77], '#8a6a3a', LW * 0.6);
+        if (!snapped || cwFall < 0.01) line(c, [wx - 0.04, 1.73, wx - 0.04, y + 0.06], '#8a6a3a', LW * 0.6);
+        else {
+          line(c, [PX + 0.04, pan.s + 0.02, PX + 0.04, pan.s + 0.3, PX + 0.06, pan.s + 0.34], '#8a6a3a', LW * 0.6);
+          line(c, [wx - 0.04, y + 0.06, wx - 0.04, y + 0.14, wx - 0.02, y + 0.17], '#8a6a3a', LW * 0.6);
+        }
+        dial(c, ox + 0.6, 1.52, 0.085, tension, 0, 24, 'N', { ticks: [0, 8, 16, 24], red: PULLEY.T_MAX, peak });
+        // a tag on the thread: what it stands
+        box(c, wx + 0.0, 1.69, 0.05, 0.03, COL.paper, 0.003, LW * 0.4);
+        text(c, '16 N', wx + 0.025, 1.705, 0.02, INK);
+        // the weight on its hook, a cushion where it lands
+        box(c, wx - 0.12, 0.5, 0.16, 0.03, '#b5524a', 0.012, LW * 0.6);
+        c.save();
+        c.translate(wx - 0.04, y);
+        if (weight) drawPart(c, 'weight', weight.len);
+        else {
+          c.beginPath();
+          c.arc(0, 0.045, 0.012, 0, Math.PI, true);
+          c.strokeStyle = INK;
+          c.lineWidth = LW * 0.8;
+          c.stroke();
+        }
+        c.restore();
+        // latch of the weight
+        box(c, wx - 0.04 + (released ? 0.075 : 0.05), 1.59, 0.05, 0.018, COL.brass, 0.004, LW * 0.6);
+        text(c, '0.3 kg', PX - 0.16, pan.s - 0.03, 0.022, 'rgba(42,32,25,0.6)');
+      },
+      front: (c) => {
+        c.save();
+        c.translate(PX, pan.s);
+        line(c, [-0.085, 0.012, 0.085, -0.012], INK, LW * 3.2);
+        line(c, [-0.085, 0.012, 0.085, -0.012], COL.teal, LW * 2);
+        line(c, [-0.089, 0.012, -0.089, 0.062], INK, LW * 2.4);
+        line(c, [-0.089, 0.012, -0.089, 0.062], COL.teal, LW * 1.2);
+        c.restore();
+      },
+    });
+  },
+});
+
+// ---------------- buoyancy: Archimedes. A lock: water runs in, and a block that floats carries the ball up ----------------
+export const LOCK = {
+  FW: 0.2, // m, the block is 20 cm wide,
+  FH: 0.2, // 20 cm high
+  D: 0.1, // and 10 cm deep (into the wall), like the tank
+  TW: 0.253, // m, inner width of the tank
+  RHO: 1000,
+  CD: 0.7,
+  BORE: 0.04, // m, the pipe from the reservoir
+  V_RES: 9.2e-3, // m³ in the reservoir
+  /** how deep a block of mass m sinks, m */
+  draft: (m: number): number => m / (1000 * 0.2 * 0.1),
+};
+addMid({
+  name: 'BUOYANCY',
+  w: 0.95,
+  at: 0.3,
+  signY: 0.45,
+  gate: (h, ox) => h.x > ox + 0.04 && h.y > 1.3 && h.x < ox + 0.3,
+  spawn: [0.07, 1.44],
+  parts: () => [mkPart('buo-a', 'float', 0, 0, 800), mkPart('buo-b', 'float', 0, 0, 240), mkPart('buo-c', 'float', 0, 0, 7870)],
+  solve: () => [['buo-b', 'buo']],
+  slots: (ox) => [{ id: 'buo', x: ox + 0.3, y: 0.95, a: 0, accepts: ['float'] }],
+  build: (S: Sim, parts: Part[], ox: number, _hero: Body, here: boolean) => {
+    const BASE = FLOOR + 0.02; // bottom of the tank
+    const glass = (x: number, top: number): void => {
+      const w = S.plank(ox + x, FLOOR, ox + x, top, 0.012, '#cfe6ee');
+      w.e = 0;
+      w.mu = 0.02;
+    };
+    S.plank(ox, 1.395, ox + 0.13, 1.385);
+    glass(0.15, 1.36);
+    glass(0.427, 1.385);
+    S.plank(ox + 0.447, 1.383, ox + 0.95, 1.352);
+    const block = parts.find((p) => p.slot === 'buo');
+    const rho = block ? block.len : 0;
+    const mF = rho * LOCK.FW * LOCK.FH * LOCK.D;
+    const AF = LOCK.FW * LOCK.D; // m², the block's waterplane
+    const AT = LOCK.TW * LOCK.D;
+    // water in the tank at the start: enough for a cork block to hold its deck at 1.12 m
+    let vW = AT * (1.12 - LOCK.FH + LOCK.draft(240 * LOCK.FW * LOCK.FH * LOCK.D) - BASE) - 240 * LOCK.FW * LOCK.FH * LOCK.D * 1e-3;
+    let vR = LOCK.V_RES;
+    const RES = { x: ox + 0.55, y: 1.5, w: 0.32 }; // the reservoir, 10 cm deep too
+    /** water level for a block whose bottom is at yb */
+    const levelFor = (yb: number): number => {
+      const free = BASE + vW / AT;
+      if (!block || free <= yb) return free;
+      const part = (BASE * AT + vW - AF * yb) / (AT - AF);
+      if (part <= yb + LOCK.FH) return part;
+      return BASE + (vW + AF * LOCK.FH) / AT;
+    };
+    // the block starts where it floats (or on the bottom)
+    let yb0 = BASE;
+    if (block && rho < 1000) {
+      const L = BASE + (vW + mF / LOCK.RHO) / AT;
+      yb0 = L - LOCK.draft(mF);
+    }
+    const fl = S.slider(ox + 0.3, 0, 0, 1, yb0, Math.max(0.01, mF));
+    if (block) {
+      fl.add(-0.1, LOCK.FH - 0.012, 0.1, LOCK.FH - 0.024, 0.012);
+      fl.layer = 2;
+      fl.mask = 3;
+    } else fl.frozen = true;
+    fl.e = 0;
+    fl.mu = 0.8;
+    fl.smin = BASE;
+    fl.tag = 'float';
+    let level = levelFor(fl.s);
+    let armed = -1;
+    let open = !here;
+    if (!here) {
+      vW += vR;
+      vR = 0;
+    }
+    S.button(ox + 0.407, 1.135, Math.PI, () => {
+      armed = S.t;
+    });
+    S.button(ox + 0.407, BASE + LOCK.FH + 0.04, Math.PI, () => {
+      if (armed < 0) armed = S.t; // the ball went down with a block that does not float
+    });
+    S.scribbles.push(['ρ g V = (m + M) g', ox + 0.72, 1.2, 0.03]);
+    S.ents.push({
+      update: (dt) => {
+        if (armed >= 0 && !open && S.t - armed > 0.4) {
+          open = true;
+          S.probes['valve'] = S.t;
+          S.probes['draftBall'] = Math.max(0, Math.min(LOCK.FH, level - fl.s)); // how deep the block lies with the ball aboard
+          if (!S.quiet) fx.click(0.6, 600, 0.05);
+        }
+        if (armed >= 0 && !open) S.keepAlive();
+        level = levelFor(fl.s);
+        if (open && vR > 0) {
+          // Torricelli: the reservoir empties through the pipe into the bottom of the tank
+          const head = RES.y + vR / (RES.w * LOCK.D) - level;
+          const q = LOCK.CD * Math.PI * (LOCK.BORE / 2) ** 2 * Math.sqrt(2 * G * Math.max(0, head));
+          const dv = Math.min(vR, q * dt);
+          vR -= dv;
+          vW += dv;
+          S.keepAlive();
+          if (!S.quiet && Math.random() < 0.2) fx.spawn('smoke', ox + 0.4, BASE + 0.05, 1, 0.2, '#bfe3ee', 0.01, 0.5, 0.4);
+        }
+        if (level > 1.35) {
+          // over the brim
+          vW -= (level - 1.35) * AT;
+          level = 1.35;
+        }
+        if (block) {
+          const sub = Math.max(0, Math.min(LOCK.FH, level - fl.s));
+          fl.force += LOCK.RHO * G * AF * sub - 25 * fl.sv; // Archimedes, and the water's drag
+          S.probes['draft'] = sub;
+          S.probes['deck'] = fl.s + LOCK.FH;
+          if (Math.abs(fl.sv) > 0.03 && fl.s > fl.smin + 0.003) S.keepAlive();
+        }
+        S.probes['level'] = level;
+      },
+      draw: (c) => {
+        // reservoir and pipe
+        box(c, RES.x - 0.012, RES.y - 0.012, RES.w + 0.024, 0.31, 'rgba(207,230,238,0.5)', 0.008, LW * 0.8);
+        const hr = vR / (RES.w * LOCK.D);
+        if (hr > 0.002) {
+          c.fillStyle = 'rgba(70,150,200,0.55)';
+          c.fillRect(RES.x, RES.y, RES.w, hr);
+        }
+        line(c, [RES.x + 0.05, RES.y - 0.012, RES.x + 0.05, 0.4, ox + 0.439, 0.4], INK, LW * 3.4);
+        line(c, [RES.x + 0.05, RES.y - 0.012, RES.x + 0.05, 0.4, ox + 0.439, 0.4], open && vR > 0 ? '#6fb1d6' : '#b9c8cf', LW * 2.2);
+        // valve
+        disc(c, RES.x + 0.05, 1.0, 0.026, COL.brass, LW * 0.7);
+        c.save();
+        c.translate(RES.x + 0.05, 1.0);
+        c.rotate(open ? Math.PI / 2 : 0);
+        line(c, [-0.04, 0, 0.04, 0], COL.red, LW * 1.8);
+        c.restore();
+        // level marks on the glass: 10 cm apart
+        for (let y = 0.4; y < 1.36; y += 0.1) line(c, [ox + 0.128, y, ox + 0.15, y], 'rgba(42,32,25,0.5)', LW * 0.4);
+        if (block) {
+          c.save();
+          c.translate(ox + 0.3, fl.s);
+          drawFloat(c, rho, LOCK.FW, LOCK.FH);
+          c.restore();
+        }
+      },
+      front: (c) => {
+        // water
+        c.fillStyle = 'rgba(70,150,200,0.38)';
+        c.fillRect(ox + 0.162, BASE, LOCK.TW, level - BASE);
+        line(c, [ox + 0.162, level, ox + 0.415, level], 'rgba(40,110,160,0.8)', LW * 0.6);
+        line(c, [ox + 0.15, BASE - 0.012, ox + 0.427, BASE - 0.012], INK, LW * 1.6);
+      },
+    });
+  },
+});
+
+// ---------------- light: the law of reflection. Low winter sun has to be turned up through a stone gate onto a photocell ----------------
+export const LIGHT = {
+  SUN: (-20 * Math.PI) / 180, // the beam comes in 20° below the horizontal
+  P: 0.06, // W in the beam
+  RESP: 0.5, // A/W of the photocell
+  I_PULL: 0.021, // A that pulls the barrier's magnet
+  /** the angle a mirror has to lie at to send a beam coming at `a` out at `b`: it halves the angle between them */
+  mirror: (a: number, b: number): number => (a + b) / 2,
+};
+type Seg = [number, number, number, number];
+const rect = (x: number, y: number, w: number, h: number): Seg[] => [
+  [x, y, x + w, y],
+  [x + w, y, x + w, y + h],
+  [x + w, y + h, x, y + h],
+  [x, y + h, x, y],
+];
+addMid({
+  name: 'LIGHT',
+  w: 1.3,
+  at: 0.75,
+  signY: 0.42,
+  gate: (h, ox) => h.x > ox + 0.06 && h.y > 1.2 && h.y < 1.5,
+  spawn: [0.1, 1.38],
+  parts: () => [mkPart('lig-m', 'mirror', 0, 0, 0.2)],
+  solve: (ox) => [['lig-m', ox + 0.75, 0.72, LIGHT.mirror(LIGHT.SUN, Math.PI / 2)]],
+  slots: () => [],
+  build: (S: Sim, parts: Part[], ox: number, _hero: Body, here: boolean) => {
+    S.plank(ox, 1.34, ox + 1.3, 1.222);
+    // the barrier across the shelf; a magnet lifts it when the photocell has light
+    const bar = S.slider(ox + 0.45, 0, 0, 1, 1.335, 0.2);
+    bar.add(0, 0, 0, 0.2, 0.012);
+    bar.layer = 2;
+    bar.mask = 3;
+    bar.e = 0;
+    bar.smin = 1.335;
+    bar.smax = 1.475;
+    bar.frozen = true;
+    bar.tag = 'barrier';
+    let open = !here; // the window's shutter
+    let latched = !here;
+    if (latched) {
+      bar.frozen = false;
+      bar.s = bar.smax;
+    }
+    S.button(ox + 0.44, 1.345, Math.PI, () => {
+      open = true;
+      S.probes['sun'] = S.t;
+      if (!S.quiet) fx.tone(1200, 0.4, 'sine', 0.08, 0, 2000);
+    });
+    const mirrors: Seg[] = parts.filter((p) => p.type === 'mirror' && p.slot).map((p) => rampEnds(p));
+    // the stone gate: two uprights on brackets and a lintel, the photocell under the lintel
+    const stones: Seg[] = [...rect(ox + 0.665, 0.82, 0.05, 0.26), ...rect(ox + 0.785, 0.82, 0.05, 0.26), ...rect(ox + 0.645, 1.08, 0.21, 0.06)];
+    const walls: Seg[] = [...stones, [ox - 0.5, FLOOR, ox + 2, FLOOR], [ox, 1.328, ox + 1.3, 1.21], [ox + 1.32, FLOOR, ox + 1.32, 1.3], [ox - 0.02, FLOOR, ox - 0.02, 1.3]];
+    const cell: Seg = [ox + 0.715, 1.075, ox + 0.785, 1.075];
+    const SX0 = ox + 0.17;
+    const SY0 = 0.93;
+    let tr: Trace = { pts: [], power: 0, cos: 0, stray: [] };
+    let iCell = 0;
+    let iPeak = 0;
+    let pull = 0;
+    const shoot = (): void => {
+      tr = trace(SX0, SY0, Math.cos(LIGHT.SUN), Math.sin(LIGHT.SUN), LIGHT.P, mirrors, walls, [], cell);
+      iCell = LIGHT.RESP * tr.power * tr.cos;
+    };
+    shoot();
+    S.probes['cellAim'] = iCell;
+    S.scribbles.push(['angle in = angle out', ox + 1.02, 0.62, 0.03]);
+    S.ents.push({
+      update: (dt) => {
+        if (open && !latched) {
+          iPeak = Math.max(iPeak, iCell);
+          S.probes['iCell'] = iPeak;
+          if (iCell > LIGHT.I_PULL) {
+            pull += dt;
+            S.keepAlive();
+          }
+          if (pull > 0.3) {
+            latched = true;
+            bar.frozen = false;
+            S.probes['barUp'] = S.t;
+            if (!S.quiet) fx.click(0.7, 1100, 0.05);
+          }
+        }
+        if (latched) bar.force += 0.2 * G + 4 - 20 * bar.sv;
+      },
+      draw: (c) => {
+        // a round window: snow outside, the sun low over the hill
+        const wx = ox + 0.1;
+        const wy = 0.95;
+        disc(c, wx, wy, 0.085, COL.woodDark);
+        c.save();
+        c.beginPath();
+        c.arc(wx, wy, 0.07, 0, 7);
+        c.clip();
+        c.fillStyle = '#9fc4dc';
+        c.fillRect(wx - 0.08, wy - 0.08, 0.16, 0.16);
+        disc(c, wx - 0.02, wy + 0.012, 0.022, '#ffe9a8', 0);
+        c.fillStyle = '#f4f7f8';
+        c.beginPath();
+        c.ellipse(wx + 0.02, wy - 0.075, 0.11, 0.05, 0, 0, 7);
+        c.fill();
+        for (let i = 0; i < 9; i++) {
+          const fall = (S.t * 0.03 + performance.now() * 0.00002 + i * 0.37) % 1;
+          disc(c, wx - 0.06 + ((i * 0.618) % 1) * 0.12, wy + 0.07 - fall * 0.14, 0.004, '#ffffff', 0);
+        }
+        if (!open) {
+          c.fillStyle = 'rgba(90,66,40,0.92)';
+          c.fillRect(wx - 0.08, wy - 0.08, 0.16, 0.16);
+          for (let i = 0; i < 5; i++) line(c, [wx - 0.07, wy - 0.05 + i * 0.027, wx + 0.07, wy - 0.05 + i * 0.027], 'rgba(42,32,25,0.5)', LW * 0.5);
+        }
+        c.restore();
+        line(c, [wx, wy - 0.07, wx, wy + 0.07], INK, LW * 0.5);
+        // brackets, stones, lintel
+        for (const x of [0.665, 0.785]) {
+          line(c, [ox + x - 0.01, 0.815, ox + x + 0.06, 0.815], INK, LW * 1.6);
+          line(c, [ox + x + 0.025, 0.815, ox + x + 0.025, 0.77], INK, LW * 1.2);
+          box(c, ox + x, 0.82, 0.05, 0.26, '#a9a79d', 0.012, LW * 0.8);
+          line(c, [ox + x + 0.012, 0.9, ox + x + 0.03, 0.93], 'rgba(42,32,25,0.3)', LW * 0.4);
+        }
+        box(c, ox + 0.645, 1.08, 0.21, 0.06, '#b5b2a6', 0.014, LW * 0.8);
+        box(c, ox + 0.715, 1.066, 0.07, 0.014, latched ? '#ffd35a' : COL.navy, 0.003, LW * 0.5);
+        dial(c, ox + 1.05, 0.95, 0.085, iCell * (open ? 1000 : 0), 0, 30, 'mA', { ticks: [0, 10, 20, 30], mark: LIGHT.I_PULL * 1000, peak: iPeak * 1000 });
+        line(c, [ox + 0.855, 1.1, ox + 0.97, 0.99], 'rgba(42,32,25,0.4)', LW * 0.5);
+        // the magnet over the barrier
+        box(c, ox + 0.42, 1.56, 0.06, 0.05, '#59636b', 0.006, LW * 0.7);
+        line(c, [ox + 0.48, 1.585, ox + 0.6, 1.585, ox + 0.6, 1.14, ox + 0.855, 1.14], latched ? '#c7703a' : 'rgba(199,112,58,0.6)', LW * 0.6);
+      },
+      front: (c) => {
+        if (S.t === 0) shoot(); // while building, the pencil line of the beam follows the mirror
+        for (const m of mirrors) drawMirror(c, m);
+        if (tr.pts.length >= 4) {
+          if (open) {
+            line(c, tr.pts, 'rgba(255,214,120,0.3)', LW * 3.5);
+            line(c, tr.pts, '#ffcf5a', LW * 1.1);
+            line(c, tr.pts, '#fff6dc', LW * 0.35);
+            const n = tr.pts.length;
+            disc(c, tr.pts[n - 2]!, tr.pts[n - 1]!, 0.012, 'rgba(255,214,120,0.8)', 0);
+          } else {
+            c.setLineDash([0.012, 0.014]);
+            line(c, tr.pts, 'rgba(120,96,60,0.6)', LW * 0.6);
+            c.setLineDash([]);
+          }
+        }
+        box(c, bar.x - 0.012, bar.y - 0.012, 0.024, 0.224, '#8a949b', 0.01, LW * 0.8);
       },
     });
   },

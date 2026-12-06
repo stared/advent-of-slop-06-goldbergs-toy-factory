@@ -1,5 +1,5 @@
-import { COL, DT, FLOOR, INK, LW, Sim, VH, VW, box, disc, drawToy, line, text, type Ctx, type Part } from './game';
-import { gateOfPart, lastGate, machineWidth, spawns, stageCount, stageOfPart, stageX } from './machine';
+import { STYLE, COL, DT, FLOOR, INK, LW, Sim, VH, VW, box, disc, drawToy, line, text, type Ctx, type Part } from './game';
+import { solution, stageNames, gateOfPart, lastGate, machineWidth, spawns, stageCount, stageOfPart, stageX } from './machine';
 import './stages';
 const MW = machineWidth();
 const SPAWNS = spawns();
@@ -64,7 +64,7 @@ const ZOOM = { x: 2.62, y: 0.085 };
 let unlocked = Math.max(0, Number(localStorage.getItem('gtf-a-unl') ?? 0) || 0);
 let arrived = Math.max(0, Number(localStorage.getItem('gtf-a-arr') ?? 0) || 0);
 const dropT = new Map<Part, number>(); // seconds since a new piece began to fall into the tray
-const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14 };
+const TRAY_W: Partial<Record<Part['type'], number>> = { plate: 0.19, bar: 0.22, bulb: 0.2, strip: 0.15, stripR: 0.15, spring: 0.14, weight: 0.13, res: 0.22 };
 function layoutTray(dt: number): void {
   const centre = camX + VW / 2;
   let view = 0;
@@ -303,8 +303,11 @@ function toWorld(e: PointerEvent | WheelEvent): [number, number] {
 // ---------- UI geometry ----------
 const LEVER = { x: 0.2, y: 0.14 };
 const COLS = 6;
-const tokenX = (i: number): number => 1.99 + (i % COLS) * 0.128;
-const tokenY = (i: number): number => (i < COLS ? 0.205 : 0.085);
+const tokenX = (i: number): number => (ONE ? 1.975 + i * Math.min(0.128, 1.17 / Math.max(1, NT - 1)) : 1.99 + (i % COLS) * 0.128);
+const tokenY = (i: number): number => (ONE ? 0.19 : i < COLS ? 0.205 : 0.085);
+const TOKEN_R = ONE ? 0.045 : 0.066;
+STYLE.candy = ONE;
+let everWon = !!localStorage.getItem('gtf-a-won');
 const BELL = { x: 2.84, y: 0.085 };
 const ARROW_X = 0.075;
 const ARROW_Y = 0.95;
@@ -439,7 +442,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   for (let i = 0; i < NT; i++) {
-    if (near(x, y, { x: tokenX(i), y: tokenY(i) }, 0.066)) {
+    if (near(x, y, { x: tokenX(i), y: tokenY(i) }, TOKEN_R)) {
       fx.click(0.5, 1500);
       setLevel(i);
       return;
@@ -564,7 +567,7 @@ canvas.addEventListener('pointermove', (e) => {
     const h = mode === 'build' ? pick(x, y) : null;
     hover = h?.part ?? null;
     hoverEnd = h?.end ?? 0;
-    const overUi = near(hudX, y, LEVER, 0.15) || LEVELS.some((_, i) => i < NT && near(hudX, y, { x: tokenX(i), y: tokenY(i) }, 0.066)) || near(hudX, y, BELL, 0.05) || (PLANET_ON && near(hudX, y, PLANET, 0.055));
+    const overUi = near(hudX, y, LEVER, 0.15) || LEVELS.some((_, i) => i < NT && near(hudX, y, { x: tokenX(i), y: tokenY(i) }, TOKEN_R)) || near(hudX, y, BELL, 0.05) || (PLANET_ON && near(hudX, y, PLANET, 0.055));
     canvas!.style.cursor = overUi ? 'pointer' : hover ? (hoverEnd ? 'crosshair' : 'grab') : CHAIN && y > FLOOR ? 'ew-resize' : 'default';
     return;
   }
@@ -677,7 +680,7 @@ window.addEventListener('keydown', (e) => {
       if (p.type === 'fulcrum') p.x = Math.max(r[0], Math.min(r[1], p.x + dx));
       else p.y = Math.max(r[0], Math.min(r[1], p.y + dy));
     } else if (p.slot === 'free') {
-      p.x = Math.max(0.05, Math.min(VW - 0.05, p.x + dx));
+      p.x = Math.max(0.05, Math.min((def().width ?? VW) - 0.05, p.x + dx));
       p.y = Math.max(FLOOR + 0.03, Math.min(VH - 0.05, p.y + dy));
       if (isRamp(p) && (e.key === 'q' || e.key === 'e')) p.a += (e.key === 'q' ? 1 : -1) * (p.type === 'mirror' ? Math.PI / 36 : 0.02);
     } else return;
@@ -877,6 +880,26 @@ function drawHud(c: Ctx, time: number): void {
     const TOKEN_Y = tokenY(i);
     const cur = ONE ? i === SECX.reduce((b, sx, k) => (Math.abs(sx - camX) < Math.abs(SECX[b]! - camX) ? k : b), 0) : i === (CHAIN ? Math.round(camX / VW) : levelIdx);
     const isDone = ONE ? sim.won || i < Math.max(spawnAt, mode === 'run' ? (sim.probes['gate'] ?? 0) : 0) : CHAIN ? i < cp : done.has(i);
+    if (ONE) {
+      // a row of candles, one for each stage: lit when the chain has passed it
+      const lit = everWon || sim.won || i < unlocked;
+      if (cur) box(c, x - 0.036, 0.118, 0.072, 0.014, COL.mustard, 0.006, LW * 0.6);
+      box(c, x - 0.022, 0.125, 0.044, 0.012, COL.brass, 0.004, LW * 0.6);
+      box(c, x - 0.011, 0.137, 0.022, 0.07, i % 2 ? '#f3ead2' : '#c44a3a', 0.004, LW * 0.6);
+      line(c, [x, 0.207, x, 0.218], INK, LW * 0.5);
+      if (lit) {
+        const f = 0.026 + 0.003 * Math.sin(time * 5 + i * 1.7);
+        c.beginPath();
+        c.moveTo(x - 0.009, 0.216);
+        c.quadraticCurveTo(x - 0.014, 0.216 + f, x, 0.216 + f * 1.9);
+        c.quadraticCurveTo(x + 0.014, 0.216 + f, x + 0.009, 0.216);
+        c.fillStyle = '#ffb53a';
+        c.fill();
+        disc(c, x, 0.224, 0.005, '#fff3c4', 0);
+      }
+      if (i === (mode === 'run' ? (sim.probes['stage'] ?? 0) : -1) && !sim.won) disc(c, x, 0.105, 0.006, COL.red, 0);
+      continue;
+    }
     const next = !CHAIN && !ONE && sim.won && i === levelIdx + 1 && sim.t - sim.wonAt > 0.8 && def().name !== 'WORKSHOP';
     const r = 0.047 + (next ? 0.008 * Math.sin(time * 8) : 0);
     c.save();
@@ -1175,6 +1198,10 @@ function frame(now: number): void {
         localStorage.setItem('gtf-a-done', JSON.stringify([...done]));
       }
       winFx += dt;
+      if (ONE && !everWon) {
+        everWon = true;
+        localStorage.setItem('gtf-a-won', '1');
+      }
       if (ONE && ranFrom > 0 && winFx > 3.2) {
         // the reward: the whole machine once more, from the first shelf to the box, in one go
         reset();
@@ -1357,7 +1384,14 @@ Object.assign(window, {
       arrived = n;
     },
     slot: (id: string) => def().slots.find((q) => q.id === id),
-    stages: () => ({ x: STAGE_X, last: lastGate(), n: stageCount(), MW }),
+    /** build the known solution, except the parts named */
+    solve: (skip: string[] = []) => {
+      for (const p of parts()) p.slot = null;
+      for (const [id, a, b, ang] of solution()) if (!skip.includes(id)) place(id, a, b, ang);
+      rebuild();
+    },
+    solution: () => solution(),
+    stages: () => ({ x: STAGE_X, last: lastGate(), n: stageCount(), MW, names: stageNames() }),
     one: () => ({ on: ONE, ranFrom, unlocked, arrived, spawnAt, gate: sim.probes['gate'] ?? 0, camX, camTo, mode, intro, zoomOut, won: sim.won, stalled: sim.stalled, t: sim.t }),
   },
 });

@@ -58,7 +58,8 @@ export function drawBattery(c: Ctx, x: number, y: number, hot = 0): void {
 export class Filament {
   T = 293;
   broken = false;
-  readonly R0 = 0.21; // ohm, cold
+  /** ohm, cold */
+  constructor(readonly R0 = 0.21) {}
   get R(): number {
     return this.broken ? 1e9 : this.R0 * Math.pow(this.T / 293, 1.2);
   }

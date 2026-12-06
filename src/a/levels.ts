@@ -1,4 +1,4 @@
-import { COL, FLOOR, INK, LW, Sim, box, capsule, disc, line, onPlank, text, type Ctx, type Part, type PartType, type Slot } from './game';
+import { COL, FLOOR, INK, LW, STYLE, Sim, box, candy, capsule, disc, line, onPlank, text, type Ctx, type Part, type PartType, type Slot } from './game';
 import { buildFire } from './fire';
 import { buildCurrent, buildInduction } from './electric';
 import { buildGrand } from './grand';
@@ -42,7 +42,8 @@ export function rampEnds(p: Part): [number, number, number, number] {
 /** icon of a part, centred on the origin */
 export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
   if (type === 'ramp') {
-    capsule(c, -len / 2, 0, len / 2, 0, 0.012, COL.mustard);
+    if (STYLE.candy) candy(c, -len / 2, 0, len / 2, 0, 0.012);
+    else capsule(c, -len / 2, 0, len / 2, 0, 0.012, COL.mustard);
     disc(c, -len / 2, 0, 0.004, INK, 0);
     disc(c, len / 2, 0, 0.004, INK, 0);
   } else if (type === 'tramp') {
@@ -73,6 +74,33 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     box(c, -0.065, 0, 0.13, 0.012, top, 0.002, LW * 0.5);
     box(c, -0.065, -0.012, 0.13, 0.012, bot, 0.002, LW * 0.5);
     disc(c, -0.055, 0, 0.005, INK, 0);
+  } else if (type === 'res') {
+    // a wire-wound resistor on a ceramic stick; `len` is its resistance in ohm
+    line(c, [-0.1, 0, 0.1, 0], COL.copper, LW * 1.2);
+    box(c, -0.06, -0.016, 0.12, 0.032, '#e9e2cf', 0.01, LW * 0.7);
+    for (let k = 0; k < 6; k++) line(c, [-0.045 + k * 0.018, -0.016, -0.036 + k * 0.018, 0.016], '#59636b', LW * 0.6);
+    disc(c, -0.085, 0, 0.006, INK, 0);
+    disc(c, 0.085, 0, 0.006, INK, 0);
+    box(c, -0.04, -0.056, 0.08, 0.028, COL.paper, 0.004, LW * 0.4);
+    text(c, len + ' Ω', 0, -0.042, 0.02, INK);
+  } else if (type === 'weight') {
+    // a brass weight with a hook; `len` is its mass in kg
+    const r = 0.03 + 0.012 * Math.sqrt(len);
+    c.beginPath();
+    c.moveTo(-r * 0.75, r);
+    c.lineTo(r * 0.75, r);
+    c.lineTo(r, -r);
+    c.lineTo(-r, -r);
+    c.closePath();
+    c.fillStyle = COL.brass;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = LW * 0.8;
+    c.stroke();
+    c.beginPath();
+    c.arc(0, r + 0.012, 0.012, 0, 7);
+    c.stroke();
+    text(c, (len === 1.5 ? '1½' : String(len)) + ' kg', 0, -0.004, 0.024, '#4a3613');
   } else if (type === 'spring') {
     // a coil spring; `len` is its stiffness in kN/m, and the wire is drawn as thick as it is stiff
     const z: number[] = [-0.055, 0];
