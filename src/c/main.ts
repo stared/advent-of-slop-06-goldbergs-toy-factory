@@ -1,6 +1,6 @@
 // Goldberg's toy (meme) factory: one big animated cutaway to pan around and poke at.
 import {
-  H, IMPACT, R, T, W, audioOn, cam, clampCam, clamp, ctx, cv, drawFx, em, firework, flyTo, fx, isMuted, setMuted, visible, minZoom, mood, resize, rnd, s2w, sfx, shake, txt, view,
+  H, IMPACT, R, T, W, audioOn, cam, clampCam, clamp, ctx, cv, drawFx, em, firework, flyTo, fx, ink, isMuted, setMuted, visible, minZoom, mood, resize, rnd, s2w, sfx, shake, txt, view,
 } from './engine';
 import { drawDark, drawSnow, drawWorld, lights } from './world';
 import { S, ev, drawBelts, drawItems, drawTags, items, likeAt, order, prefill, updateLine } from './line';
@@ -345,7 +345,7 @@ requestAnimationFrame(frame);
 
 // test hook, used only by the play-through scripts
 (window as unknown as { __c: unknown }).__c = {
-  memes, cam, S, G, T, prof, items, order, ev, hit, total, foundCount, resetFound, trigger, byId, flyTo,
+  memes, cam, S, G, T, prof, ink, items, order, ev, hit, total, foundCount, resetFound, trigger, byId, flyTo,
   goto(id: string, z = 2) { const m = byId(id); if (m) { cam.tx = NaN; cam.x = m.x + m.w / 2; cam.y = m.y + m.h / 2; cam.z = z; clampCam(); } },
   screen(id: string) {
     const m = byId(id);

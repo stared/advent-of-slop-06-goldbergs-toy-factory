@@ -217,10 +217,14 @@ export function em(c: C2D, ch: string, x: number, y: number, size: number, rot =
   c.drawImage(s, -d / 2, -d / 2, d, d);
   c.restore();
 }
+/** While `hush` is set, words are not drawn: a meme that has not been found yet has no caption. `n` counts the words asked for. */
+export const ink = { hush: false, n: 0 };
 export function txt(
   c: C2D, s: string, x: number, y: number, size: number, col = '#fff',
   font = IMPACT, align: CanvasTextAlign = 'center', stroke?: string,
 ) {
+  ink.n++;
+  if (ink.hush) return;
   c.font = `${size}px ${font}`;
   c.textAlign = align;
   c.textBaseline = 'middle';
@@ -235,6 +239,8 @@ export function txt(
 }
 /** Speech bubble whose tail points down to x, y. */
 export function bubble(c: C2D, s: string, x: number, y: number, size = 8, bg = '#fff', fg = '#111', font = COMIC) {
+  ink.n++;
+  if (ink.hush) return;
   const lines = s.split('\n');
   c.font = `${size}px ${font}`;
   let w = 0;

@@ -1,5 +1,5 @@
 // The registry of memes: every clickable thing in the factory, and which have been found.
-import { type C2D, T, cam, em, sfx, visible } from './engine';
+import { type C2D, T, cam, em, ink, sfx, visible } from './engine';
 
 export interface Meme {
   id: string; icon: string;
@@ -110,7 +110,11 @@ export function drawMemes(c: C2D, layer: 'back' | 'front' | 'glow') {
     if (l !== layer) continue;
     if (!m.always && !visible(m.x, m.y, m.w, m.h, 260)) continue;
     const a = T.now - m.t;
+    // a meme has no words until it is found: the caption is what a click leaves behind for good.
+    // While its own animation plays it may speak, so a wrong step of a combination can still give its clue
+    ink.hush = m.count && !m.found && (a < 0 || a > 5);
     m.draw(c, m, a < 0 ? 1e9 : a);
+    ink.hush = false;
     if (T.now < G.bananaUntil && m.count) em(c, '🍌', m.x + m.w + 4, m.y + m.h - 6, 10);
     const bad = m.wrong?.() ?? false;
     if ((!m.count || bad) && m.click && !m.plain) {
