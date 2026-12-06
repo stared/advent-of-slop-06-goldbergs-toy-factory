@@ -1,0 +1,409 @@
+// The assembly line: items ride from node to node and are changed by the machines on the way.
+import { type C2D, IMPACT, R, T, em, pick, rnd, sfx, tone, txt, visible, floatText, burst, firework } from './engine';
+import { BR, floorY } from './world';
+
+export const BY1 = floorY(1) - 60;
+export const BY2 = floorY(2) - 60;
+export const BY3 = floorY(3) - 60;
+export const SP = 40; // item size
+
+export const S = {
+  speed: 0, // 0..2
+  loop: true,
+  qc: true,
+  ship: 0, // 0 rocket, 1 group chat, 2 aunt's wall
+  fryer: true,
+  jpeg: 1, // 0..2 extra passes
+  stopUntil: -1,
+  fried: false, // everything deep fried (secret)
+  made: 0, shipped: 0, dead: 0, respects: 0,
+  coffin: [] as string[],
+  graves: [] as string[],
+  rocket: 0, rocketT: -99, // loaded count, launch time
+  /** Shipped minus dead, sampled every few seconds: what the stonks chart plots. */
+  hist: [0] as number[],
+  orders: 0, orderT: -99,
+  chat: [] as HTMLCanvasElement[],
+  aunt: [] as HTMLCanvasElement[],
+};
+/** When each machine last did its thing. */
+export const ev = {
+  photo: -9, press: -9, fry: -9, jpeg: -9, repost: -9, qc: -9, qcOk: true, ship: -9, brain: -9, over9000: -9,
+};
+export const speedMul = () => [1, 2.2, 5][S.speed] ?? 1;
+export const running = () => T.now > S.stopUntil;
+
+export interface Item {
+  emoji: string; bg: string; top: string; bot: string;
+  card: boolean; cap: boolean; fried: number; jpeg: number; reposts: number; brain: number; likes: number;
+  x: number; y: number; to: string; wait: number; spr: HTMLCanvasElement; rot: number; gone?: boolean;
+}
+export const items: Item[] = [];
+
+const RAW: [string, string][] = [
+  ['🐈', '#f4a261'], ['🐕', '#e9c46a'], ['🐸', '#90be6d'], ['👨‍💼', '#a8c5e6'], ['🐈‍⬛', '#c8b6ff'], ['🦆', '#8ecae6'],
+  ['🐹', '#ffd6a5'], ['🦝', '#b7b7a4'], ['🐧', '#bde0fe'], ['👩‍💻', '#ffc8dd'], ['🐐', '#d8e2dc'], ['🦭', '#a2d2ff'],
+  ['🐒', '#ddb892'], ['🧸', '#e5989b'], ['🪀', '#cdb4db'], ['🚂', '#f9c74f'], ['🤖', '#a9def9'], ['🧸', '#fec89a'], ['🪁', '#b5e48c'], ['🦙', '#f1e3d3'], ['🐕', '#ffb703'], ['🐈', '#ffe5b4'], ['🐸', '#52b788'],
+];
+const CAPS: [string, string][] = [
+  ['I CAN HAS', 'CHEEZBURGER?'], ['MUCH WOW', 'VERY TOY'], ['TOP TEXT', 'BOTTOM TEXT'], ['ONE DOES NOT SIMPLY', 'SHIP ON TIME'],
+  ['Y U NO', 'WORK'], ['NOT SURE IF TOY', 'OR MEME'], ['SUCH BELT', 'SO CONVEY'], ['IT IS', 'WEDNESDAY'],
+  ['I HAVE NO IDEA', "WHAT I'M DOING"], ['INVISIBLE', 'FORKLIFT'], ['OH NO', 'ANYWAY'], ['KEEP CALM', 'AND REPOST'],
+  ['MOM', "I'M A MEME"], ['HELLO', 'YES THIS IS DOG'], ['WAT', ''], ['IM IN UR FACTORY', 'MAKING UR MEMES'],
+  ['O RLY?', 'YA RLY'], ['NOBODY:', 'ME:'], ['DO NOT WANT', ''], ['HAI', 'KTHXBYE'], ['SRSLY', ''], ['I MADE THIS', 'I MADE THIS?'],
+  ['BRACE YOURSELVES', 'REPOSTS ARE COMING'], ['FIRST', ''], ['WHEN YOU', 'FACTORY'], ['ALL THE THINGS', '!!!'],
+  ['HOW DO I', 'SHOT TOY'], ['CHALLENGE', 'ACCEPTED'], ['EPIC', 'FAIL'], ['LIKE A', 'BOSS'],
+];
+
+export function renderItem(it: Item) {
+  const n = SP * 2;
+  const g = it.spr.getContext('2d') as C2D;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  g.clearRect(0, 0, n, n);
+  g.scale(2, 2);
+  if (!it.card) {
+    em(g, it.emoji, SP / 2, SP / 2 + 3, 26);
+    return;
+  }
+  R(g, 0, 0, SP, SP, it.likes >= 3 ? '#ffd23f' : '#fff');
+  R(g, 2, 2, SP - 4, SP - 4, it.bg);
+  // a hint of a backdrop, like a stock photo
+  R(g, 2, SP - 12, SP - 4, 10, 'rgba(0,0,0,0.12)');
+  em(g, it.emoji, SP / 2, SP / 2 + 1, 22 + it.brain * 2);
+  if (it.brain > 0) {
+    g.globalAlpha = 0.5;
+    for (let i = 0; i < it.brain * 4; i++) R(g, rnd(3, SP - 4), rnd(3, SP - 4), 1.5, 1.5, pick(['#7df9ff', '#fff', '#ff5fa2']));
+    g.globalAlpha = 1;
+  }
+  if (it.fried > 0 || S.fried) {
+    const f = Math.max(it.fried, S.fried ? 2 : 0);
+    g.globalCompositeOperation = 'overlay';
+    R(g, 2, 2, SP - 4, SP - 4, `rgba(255,70,0,${0.55 + 0.2 * f})`);
+    g.globalCompositeOperation = 'color-dodge';
+    R(g, 2, 2, SP - 4, SP - 4, `rgba(255,210,0,${0.15 * f})`);
+    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 40 * f; i++) {
+      R(g, rnd(2, SP - 3), rnd(2, SP - 3), 1, 1, pick(['#ff0', '#f00', '#fff', '#0ff', '#000']));
+    }
+    for (const ex of [SP / 2 - 5, SP / 2 + 5]) {
+      const rg = g.createRadialGradient(ex, SP / 2 - 3, 0, ex, SP / 2 - 3, 6);
+      rg.addColorStop(0, '#fff'); rg.addColorStop(0.3, 'rgba(255,40,0,0.9)'); rg.addColorStop(1, 'rgba(255,0,0,0)');
+      g.fillStyle = rg;
+      g.fillRect(ex - 7, SP / 2 - 10, 14, 14);
+      R(g, ex - 9, SP / 2 - 3.5, 18, 1, 'rgba(255,255,255,0.8)');
+    }
+    em(g, '😂', 7, SP - 8, 7); em(g, '👌', SP - 7, SP - 8, 7);
+    if (f > 1) { em(g, '💯', SP - 8, 9, 7, 0.3); em(g, '🅱️', 8, 9, 7, -0.3); }
+  }
+  if (it.cap) {
+    const cap = (s: string, y: number) => {
+      if (!s) return;
+      g.font = `8px ${IMPACT}`;
+      const w = g.measureText(s).width;
+      const size = Math.min(8, (8 * (SP - 6)) / w);
+      txt(g, s, SP / 2, y, size, '#fff', IMPACT, 'center', '#000');
+    };
+    cap(it.top, 7);
+    cap(it.bot, SP - 6);
+  }
+  if (it.reposts > 0) {
+    g.globalCompositeOperation = 'saturation';
+    R(g, 0, 0, SP, SP, `rgba(128,128,128,${Math.min(0.9, 0.35 * it.reposts)})`);
+    g.globalCompositeOperation = 'source-over';
+    g.save(); g.translate(SP / 2, SP / 2); g.rotate(-0.5);
+    g.globalAlpha = 0.5;
+    txt(g, 'REPOST '.repeat(it.reposts).trim(), 0, 0, 5, '#fff', IMPACT, 'center', '#000');
+    g.restore(); g.globalAlpha = 1;
+  }
+  if (it.jpeg > 0) {
+    const k = [80, 52, 38, 28, 20, 13, 8, 5][Math.min(7, it.jpeg)] ?? 5;
+    const tmp = document.createElement('canvas');
+    tmp.width = tmp.height = k;
+    const tg = tmp.getContext('2d') as C2D;
+    tg.drawImage(it.spr, 0, 0, k, k);
+    for (let i = 0; i < it.jpeg * 2; i++) {
+      tg.fillStyle = pick(['rgba(0,255,0,0.18)', 'rgba(255,0,255,0.18)', 'rgba(0,0,0,0.15)']);
+      tg.fillRect(Math.floor(rnd(k)), Math.floor(rnd(k)), Math.ceil(k / 4), Math.ceil(k / 4));
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, n, n);
+    g.drawImage(tmp, 0, 0, n, n);
+    g.imageSmoothingEnabled = true;
+  }
+}
+
+interface Nd { x: number; y: number; arrive?: (it: Item) => number | void; next: (it: Item) => string | null }
+const say = (it: Item, s: string, col = '#fff') => {
+  if (visible(it.x - 50, it.y - 80, 100, 100)) floatText(it.x, it.y - SP - 6, s, { col, size: 9 });
+};
+const snd = (it: Item, f: () => void) => {
+  if (visible(it.x - 50, it.y - 80, 100, 100, 0)) f();
+};
+export const N: Record<string, Nd> = {
+  photo: {
+    x: 760, y: BY1, next: () => 'press',
+    arrive: (it) => { it.card = true; ev.photo = T.now; renderItem(it); snd(it, sfx.click); return 0.25; },
+  },
+  press: {
+    x: 1500, y: BY1, next: () => 'fryer',
+    arrive: (it) => {
+      const c = pick(CAPS);
+      it.top = c[0]; it.bot = c[1]; it.cap = true; ev.press = T.now;
+      renderItem(it); snd(it, sfx.clunk);
+      return 0.45;
+    },
+  },
+  fryer: {
+    x: 2100, y: BY1, next: () => 'brain',
+    arrive: (it) => {
+      if (!S.fryer) return 0;
+      it.fried++; ev.fry = T.now; renderItem(it); snd(it, sfx.hiss);
+      return 0.7;
+    },
+  },
+  brain: {
+    x: 3830, y: BY1, next: () => 'e1b',
+    arrive: (it) => {
+      if (Math.random() < 0.5) return 0;
+      it.brain = Math.min(3, it.brain + 1); ev.brain = T.now; renderItem(it);
+      return 0.3;
+    },
+  },
+  e1b: { x: 4120, y: BY1, next: () => 'e1t' },
+  e1t: { x: 4120, y: BY2, next: () => 'jpeg' },
+  jpeg: {
+    x: 3900, y: BY2, next: () => 'loopR',
+    arrive: (it) => {
+      if (S.jpeg === 0) return 0;
+      it.jpeg += S.jpeg; ev.jpeg = T.now; renderItem(it); snd(it, () => sfx.zap());
+      return 0.4;
+    },
+  },
+  loopR: { x: 3450, y: BY2, next: () => 'loopL' },
+  loopL: { x: 2550, y: BY2, next: (it) => (S.loop && it.reposts < 2 ? 'upL' : 'e2b') },
+  upL: { x: 2550, y: BY2 - 130, next: () => 'upM' },
+  upM: {
+    x: 3000, y: BY2 - 130, next: () => 'upR',
+    arrive: (it) => {
+      it.reposts++; it.jpeg++; ev.repost = T.now; renderItem(it); say(it, 'REPOST', '#7df9ff'); snd(it, sfx.pop);
+      return 0.3;
+    },
+  },
+  upR: { x: 3450, y: BY2 - 130, next: () => 'loopR' },
+  e2b: { x: 720, y: BY2, next: () => 'e2t' },
+  e2t: { x: 720, y: BY3, next: () => 'qc' },
+  qc: {
+    x: 1500, y: BY3, next: (it) => (it.rot === 0 ? 'ship' : 'chute'),
+    arrive: (it) => {
+      const bad = S.qc && it.likes < 3 && (it.jpeg >= 3 || Math.random() < 0.12);
+      ev.qc = T.now; ev.qcOk = !bad;
+      if (bad) { it.rot = 0.001; say(it, 'NO', '#ff4d4d'); snd(it, sfx.no); } else snd(it, sfx.yes);
+      return 0.6;
+    },
+  },
+  chute: { x: 1700, y: BY3, next: () => 'chuteB' },
+  chuteB: {
+    x: 1700, y: 1455, next: () => null,
+    arrive: (it) => { S.coffin.push(it.emoji); S.dead++; snd(it, sfx.clunk); },
+  },
+  ship: { x: 3760, y: BY3, next: () => (['rk', 'chat', 'aunt'] as const)[S.ship] ?? 'rk' },
+  rk: {
+    x: BR + 150, y: BY3, next: () => null,
+    arrive: (it) => { S.rocket++; S.shipped++; ev.ship = T.now; snd(it, sfx.pop); deliver(it, 0); },
+  },
+  chat: {
+    x: 3880, y: 420, next: () => null,
+    arrive: (it) => { S.chat.push(it.spr); if (S.chat.length > 3) S.chat.shift(); S.shipped++; ev.ship = T.now; snd(it, sfx.ding); deliver(it, 1); },
+  },
+  aunt: {
+    x: 4070, y: 430, next: () => null,
+    arrive: (it) => { S.aunt.push(it.spr); if (S.aunt.length > 6) S.aunt.shift(); S.shipped++; ev.ship = T.now; snd(it, sfx.pop); deliver(it, 2); },
+  },
+};
+
+/** What a customer wants: where it goes and how it should be cooked. Each maps to one switch. */
+export const WANTS: { label: string; icon: string; ok: (it: Item) => boolean }[] = [
+  { label: 'DEEP FRIED', icon: '🍟', ok: (it) => it.fried > 0 },
+  { label: 'NOT FRIED', icon: '🥗', ok: (it) => it.fried === 0 },
+  { label: 'REPOSTED', icon: '♻️', ok: (it) => it.reposts > 0 },
+  { label: 'FRESH OC', icon: '🌱', ok: (it) => it.reposts === 0 },
+  { label: 'CRISPY JPEG', icon: '🧱', ok: (it) => it.jpeg >= 3 },
+  { label: 'PRISTINE', icon: '✨', ok: (it) => it.jpeg === 0 },
+  { label: 'VIRAL', icon: '🔥', ok: (it) => it.likes >= 3 },
+];
+export const order = { dest: 1, want: 0, t: 0 };
+/** Which switch settings the current order cannot be filled with. */
+export const blocks = {
+  fryer: () => (order.want === 0 && !S.fryer) || (order.want === 1 && S.fryer),
+  loop: () => (order.want === 2 && !S.loop) || ((order.want === 3 || order.want === 5) && S.loop) || (order.want === 4 && !S.loop && S.jpeg < 2),
+  jpeg: () => (order.want === 5 && S.jpeg > 0) || (order.want === 4 && S.jpeg === 0),
+  ship: () => S.ship !== order.dest,
+};
+export const HOW = ['fryer on', 'fryer off', 'repost loop on', 'repost loop off', 'more jpeg, and repost', 'no jpeg, no repost', 'tap one on the belt 3 times'];
+export const rank = () => (S.orders >= 10 ? 'CHIEF MEME OFFICER' : S.orders >= 6 ? 'SENIOR MEME OPERATOR' : S.orders >= 3 ? 'MEME OPERATOR' : 'UNPAID INTERN');
+export function newOrder() {
+  const w = order.want;
+  while (order.want === w) order.want = Math.floor(Math.random() * WANTS.length);
+  order.dest = Math.floor(Math.random() * 3);
+  order.t = T.now;
+}
+function deliver(it: Item, dest: number) {
+  if (dest !== order.dest || !WANTS[order.want]?.ok(it)) return;
+  S.orders++; S.orderT = T.now;
+  say(it, 'ORDER FILLED', '#9dff7a');
+  sfx.fanfare();
+  burst(it.x, it.y, '⭐', 8, 10, 110);
+  if (S.orders === 3 || S.orders === 6 || S.orders === 10) {
+    floatText(3660, 300, `PROMOTED: ${rank()}`, { size: 12, col: '#ffd23f', dur: 4, vy: -8 });
+    for (let i = 0; i < 5; i++) setTimeout(() => firework(3500 + Math.random() * 400, 120 + Math.random() * 120), i * 250);
+  }
+  newOrder();
+}
+let spawnT = 1;
+let histT = 0;
+/** Whether the factory is doing better than a little while ago. */
+export const stonks = () => (S.hist[S.hist.length - 1] ?? 0) >= (S.hist[Math.max(0, S.hist.length - 5)] ?? 0);
+export function spawn(x = 200) {
+  const r = pick(RAW);
+  const spr = document.createElement('canvas');
+  spr.width = spr.height = SP * 2;
+  const it: Item = {
+    emoji: r[0], bg: r[1], top: '', bot: '', card: false, cap: false, fried: 0, jpeg: 0, reposts: 0, brain: 0, likes: 0,
+    x, y: BY1, to: 'photo', wait: 0, spr, rot: 0,
+  };
+  renderItem(it);
+  items.push(it);
+  S.made++;
+  return it;
+}
+/** Fill the line as if it had been running for a while. */
+export function prefill() {
+  const order = ['photo', 'press', 'fryer', 'brain', 'e1b', 'e1t', 'jpeg', 'loopR', 'loopL', 'e2b', 'e2t', 'qc', 'ship'];
+  let prev = { x: 200, y: BY1 };
+  const fake = spawn(200);
+  items.pop();
+  for (const key of order) {
+    const nd = N[key] as Nd;
+    const d = Math.hypot(nd.x - prev.x, nd.y - prev.y);
+    for (let s = 180; s < d; s += 330) {
+      const it = spawn(prev.x + ((nd.x - prev.x) * s) / d);
+      it.y = prev.y + ((nd.y - prev.y) * s) / d;
+      it.to = key;
+      // apply what the earlier machines would have done
+      const done = order.indexOf(key);
+      if (done > 0) it.card = true;
+      if (done > 1) { const c = pick(CAPS); it.top = c[0]; it.bot = c[1]; it.cap = true; }
+      if (done > 2) it.fried = 1;
+      if (done > 6) it.jpeg = 1;
+      if (done > 8 && Math.random() < 0.6) { it.reposts = 2; it.jpeg = 3; }
+      renderItem(it);
+    }
+    prev = nd;
+  }
+  void fake;
+}
+
+export function updateLine(dt: number) {
+  if (!running()) return;
+  histT -= dt * speedMul();
+  if (histT <= 0) { histT = 4; S.hist.push(S.shipped - S.dead * 1.5); if (S.hist.length > 24) S.hist.shift(); }
+  const v = 62 * speedMul();
+  spawnT -= dt * speedMul();
+  if (spawnT <= 0 && items.length < 90) {
+    spawnT = 5.2;
+    spawn();
+  }
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i] as Item;
+    if (it.wait > 0) { it.wait -= dt * Math.min(2, speedMul()); continue; }
+    const nd = N[it.to] as Nd;
+    const dx = nd.x - it.x;
+    const dy = nd.y - it.y;
+    const d = Math.hypot(dx, dy);
+    const falling = it.to === 'chuteB';
+    const step = (falling ? 420 : v) * dt;
+    if (falling) it.rot += dt * 6;
+    if (d <= step) {
+      it.x = nd.x; it.y = nd.y;
+      it.wait = nd.arrive?.(it) ?? 0;
+      const nx = nd.next(it);
+      if (nx === null) { items.splice(i, 1); it.gone = true; } else it.to = nx;
+    } else {
+      it.x += (dx / d) * step;
+      it.y += (dy / d) * step;
+    }
+  }
+}
+
+function belt(c: C2D, x0: number, x1: number, y: number, dir: number) {
+  if (!visible(x0, y - 4, x1 - x0, 70)) return;
+  R(c, x0, y, x1 - x0, 9, '#23242e');
+  R(c, x0, y, x1 - x0, 2, '#4b4d5e');
+  const off = running() ? ((T.now * 62 * speedMul() * dir) % 24 + 24) % 24 : 0;
+  c.fillStyle = '#f2c230';
+  for (let x = x0 + off - 24; x < x1; x += 24) {
+    if (x < x0 || x > x1 - 6) continue;
+    c.fillRect(x, y + 3, 6, 3);
+  }
+  for (let x = x0 + 30; x < x1; x += 120) {
+    R(c, x, y + 9, 4, 51, '#3a3b48');
+    R(c, x - 4, y + 56, 12, 4, '#3a3b48');
+  }
+}
+function lift(c: C2D, x: number, y0: number, y1: number, down = false) {
+  if (!visible(x - 30, y1 - 60, 60, y0 - y1 + 80)) return;
+  R(c, x - 26, y1 - 50, 4, y0 - y1 + 60, '#3a3b48');
+  R(c, x + 22, y1 - 50, 4, y0 - y1 + 60, '#3a3b48');
+  const off = running() ? (T.now * 62 * speedMul()) % 40 : 0;
+  for (let y = y0 - (down ? 40 - off : off); y > y1 - 40; y -= 40) R(c, x - 22, y, 44, 3, '#f2c230');
+  em(c, down ? '⬇️' : '⬆️', x, y1 - 62, 12);
+}
+export function drawBelts(c: C2D) {
+  belt(c, 150, 4146, BY1, 1);
+  belt(c, 694, 4146, BY2, -1);
+  belt(c, 2524, 3476, BY2 - 130, 1);
+  belt(c, 694, BR + 160, BY3, 1);
+  lift(c, 4120, BY1, BY2);
+  lift(c, 720, BY2, BY3);
+  lift(c, 2550, BY2, BY2 - 130);
+  lift(c, 3450, BY2, BY2 - 130, true);
+  // glass chute for the rejects, from quality control down to the basement
+  if (visible(1680, BY3, 40, 1000)) {
+    R(c, 1682, BY3 + 9, 36, 1455 - BY3 - 40, 'rgba(160,220,255,0.13)');
+    R(c, 1682, BY3 + 9, 2, 1455 - BY3 - 40, 'rgba(200,240,255,0.5)');
+    R(c, 1716, BY3 + 9, 2, 1455 - BY3 - 40, 'rgba(200,240,255,0.5)');
+    for (let y = BY3 + 80; y < 1400; y += 150) R(c, 1680, y, 40, 4, '#555a66');
+  }
+}
+export function drawItems(c: C2D) {
+  for (const it of items) {
+    if (!visible(it.x - SP, it.y - SP, SP * 2, SP * 2, 10)) continue;
+    const bob = it.card ? 0 : Math.abs(Math.sin(T.now * 6 + it.x * 0.05)) * 3;
+    if (it.rot !== 0 && it.to === 'chuteB') {
+      c.save(); c.translate(it.x, it.y - SP / 2); c.rotate(it.rot);
+      c.drawImage(it.spr, -SP / 2, -SP / 2, SP, SP);
+      c.restore();
+    } else c.drawImage(it.spr, it.x - SP / 2, it.y - SP - bob, SP, SP);
+  }
+}
+/** Upvote the item under the pointer; three upvotes make it viral: gold frame, and quality control waves it through. */
+export function likeAt(wx: number, wy: number) {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i] as Item;
+    if (Math.abs(wx - it.x) > SP / 2 + 3 || wy > it.y + 3 || wy < it.y - SP - 3) continue;
+    it.likes++;
+    tone(500 + it.likes * 120, 0.1, 'square', 0.2, 900 + it.likes * 120);
+    floatText(it.x, it.y - SP - 4, it.likes === 3 ? 'VIRAL!' : '+1', { size: it.likes === 3 ? 12 : 9, col: it.likes >= 3 ? '#ffd23f' : '#ff7b00' });
+    if (it.likes === 3) { burst(it.x, it.y - SP / 2, ['⬆️', '❤️', '🔥'], 10, 10, 60); sfx.yes(); renderItem(it); }
+    return true;
+  }
+  return false;
+}
+/** Re-render every item, for when a global look changes. */
+export function rerenderAll() {
+  for (const it of items) renderItem(it);
+}
+export { burst };
