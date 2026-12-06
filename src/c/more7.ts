@@ -1,7 +1,7 @@
 // A seventh helping.
 import { COMIC, IMPACT, MONO, R, T, bubble, circ, em, guy, line, noise, seq, sfx, tone, txt } from './engine';
 import { add } from './memes';
-import { frame, plat, wob, ease } from './kit';
+import { frame, plat, wob, ease, person } from './kit';
 
 add({
   id: 'skatefail', icon: '🛹', x: 3490, y: 1250, w: 100, h: 64,
@@ -79,8 +79,10 @@ add({
 add({
   id: 'disastergirl', icon: '😏', x: 2330, y: 1150, w: 66, h: 50,
   draw(c, m, a) {
-    for (let i = 0; i < 3; i++) em(c, '🔥', 2372 + i * 9, 1188 - i * 2 + wob(9, 1.5, i), 12 + i * 2);
-    guy(c, 2352, 1200, { s: 0.85, shirt: '#b5838d', hair: '#3a2a1e', long: true, dress: true, face: m.n > 0 && a < 4 ? '😏' : undefined, flip: true });
+    // a house burns behind her; she looks back at us over her shoulder with a small, knowing smile
+    R(c, 2366, 1172, 28, 28, '#8d99ae'); R(c, 2362, 1166, 36, 7, '#5c3a3a'); R(c, 2372, 1180, 6, 7, '#ffd23f'); R(c, 2384, 1180, 6, 7, '#ffd23f');
+    for (let i = 0; i < 3; i++) em(c, '🔥', 2370 + i * 10, 1166 - (i % 2) * 4 + wob(9, 1.5, i), 12 + i * 2);
+    person(c, 2348, 1200, { s: 0.72, shirt: '#b5838d', hair: '#3a2a1e', long: true, dress: true, body: -1, head: 0, brow: 'angry', mouth: 'smile' });
     if (m.n > 0 && a < 4) txt(c, 'worth it', 2360, 1152, 6, '#fff', COMIC, 'center', '#000');
   },
   click() { noise(0.6, 0.3, 700); tone(300, 0.2, 'sine', 0.2, 500, 0.3); },

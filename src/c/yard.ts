@@ -48,11 +48,11 @@ add({
     // which throws a snowball at the bell, which pops the crate open, and out comes one raw concept
     const ph = spawnPhase();
     R(c, 286, 1066, 46, 3, '#444'); R(c, 284, 1058, 4, 12, '#444');
-    const tip = ph >= 0.62 ? Math.min(1, (ph - 0.62) / 0.04) : ph < 0.25 ? 1 : 0;
+    const tip = ph >= 0.62 ? Math.min(1, (ph - 0.62) / 0.04) : ph < 0.33 ? 1 : 0;
     c.save(); c.translate(286, 1058); c.rotate(-0.3 + tip * 0.6);
     for (let i = 0; i < 8; i++) R(c, -24 + i * 6, -2, 6, 4, i % 2 ? '#fff' : '#e63946');
-    if (ph < 0.62 && ph >= 0.25) circ(c, -20, -6, 4.5, '#fff');
-    if (tip > 0 && (ph >= 0.62 || ph < 0.25)) { R(c, 12, -7.5, 12, 5.5, '#ffd23f'); R(c, 8, -4, 8, 2, '#ffd23f'); }
+    if (ph < 0.62 && ph >= 0.33) circ(c, -20, -6, 4.5, '#fff');
+    if (tip > 0 && (ph >= 0.62 || ph < 0.33)) { R(c, 12, -7.5, 12, 5.5, '#ffd23f'); R(c, 8, -4, 8, 2, '#ffd23f'); }
     c.restore();
     if (ph >= 0.45 && ph < 0.62) { const k = (ph - 0.45) / 0.17; const cx = 452 + (304 - 452) * k; const cy = 918 + (1052 - 918) * k * k - Math.sin(k * 3.14) * 30; c.save(); c.translate(cx, cy); c.rotate(-k * 9); R(c, -8, -3, 16, 5.5, '#ffd23f'); R(c, -12, 0.5, 8, 2, '#ffd23f'); c.restore(); }
     const ring = ph >= 0.86 ? (ph - 0.86) / 0.14 : -1;
@@ -107,13 +107,13 @@ add({
     R(c, 310, 884, 260, 4, '#e6eef8');
     // the meme: he walks one way with her, his head is turned back at the one passing by; she sees it
     const ph = spawnPhase();
-    const looking = !(ph > 0.25 && ph < 0.45);
-    const hatless = ph >= 0.45 || ph < 0.25;
+    const looking = !(ph > 0.33 && ph < 0.45);
+    const hatless = ph >= 0.45 || ph < 0.33;
     txt(c, 'NEW MEME', 362, 896, 8, '#fff', IMPACT, 'center', '#000');
     txt(c, 'ME', 452, 900, 9, '#fff', IMPACT, 'center', '#000');
     txt(c, 'THE TOY I WAS', 520, 895, 6.5, '#fff', IMPACT, 'center', '#000'); txt(c, 'BUILDING', 520, 903, 6.5, '#fff', IMPACT, 'center', '#000');
 
-    person(c, 520, 1006, { s: 1.5, shirt: '#8ecae6', hair: '#3a2a1a', long: true, body: 1, head: looking ? -1 : 1, brow: looking ? 'angry' : 'flat', mouth: looking ? 'open' : 'smile', la: 1.15, ra: looking ? 0.9 : 0.12, lean: looking ? 0.05 : 0 });
+    person(c, 520, 1006, { s: 1.5, shirt: '#8ecae6', hair: '#3a2a1a', long: true, body: 1, head: looking ? -1 : 1, brow: looking ? 'angry' : 'flat', mouth: looking ? 'open' : 'flat', la: 1.15, ra: looking ? 0.9 : 0.12, lean: looking ? 0.05 : 0 });
     person(c, 452, 1006, { s: 1.5, shirt: '#3d5a80', pants: '#22303f', hair: '#2b2118', body: 1, head: looking ? -1 : 1, brow: looking ? 'up' : 'flat', mouth: looking ? 'o' : 'smile', ra: 1.0, la: looking ? 0.5 : 0.12, cap: hatless ? undefined : '#ffd23f' });
     if (looking) {
       c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.8; c.setLineDash([2, 3]);

@@ -1,7 +1,7 @@
 // A second helping of memes for the remaining empty corners.
 import { COMIC, IMPACT, MONO, R, T, bubble, circ, em, guy, line, noise, rnd, seq, sfx, shake, tone, txt } from './engine';
 import { add } from './memes';
-import { frame, sign, wob, ease } from './kit';
+import { frame, sign, wob, ease, person } from './kit';
 
 // ---------- basement ----------
 add({
@@ -63,7 +63,8 @@ add({
       txt(c, l, x, 1415, 4.5, '#111', IMPACT);
     }
     const s = a < 6;
-    guy(c, 2180, 1500, { s: 1.3, face: s ? '😰' : '😐', shirt: '#e63946', flip: true, ra: s ? 2.3 : 0.2 });
+    // he stares at the two buttons, sweating, and wipes his brow: he cannot choose
+    person(c, 2176, 1500, { s: 1.0, shirt: '#e63946', head: -1, brow: 'sad', mouth: s ? 'open' : 'flat', la: s ? 2.75 : 0.1, lean: s ? Math.sin(T.now * 20) * 0.015 : 0 });
     if (s) { for (let i = 0; i < 3; i++) R(c, 2166 + i * 12, 1440 + ((a * 40 + i * 13) % 26), 2, 4, '#8ecae6'); em(c, '🧻', 2162, 1448, 8); }
   },
   click() { tone(500, 0.6, 'sine', 0.2, 250); },

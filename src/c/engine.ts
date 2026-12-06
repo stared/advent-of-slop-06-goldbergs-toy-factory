@@ -159,19 +159,41 @@ export function line(c: C2D, x1: number, y1: number, x2: number, y2: number, col
   c.stroke();
 }
 
+// Emoji are sprites here, so they get the same treatment as everything else: a coarse pixel grid, hard edges.
 const EM = 96;
+const EMPX = 22;
 const emCache = new Map<string, HTMLCanvasElement>();
 function emSprite(ch: string) {
   let s = emCache.get(ch);
   if (!s) {
-    s = document.createElement('canvas');
-    s.width = s.height = EM * 1.5;
-    const g = s.getContext('2d') as C2D;
+    const big = document.createElement('canvas');
+    big.width = big.height = EM * 1.5;
+    const g = big.getContext('2d') as C2D;
     g.font = `${EM}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
-    g.fillText(ch, s.width / 2, s.height / 2 + EM * 0.06);
+    g.fillText(ch, big.width / 2, big.height / 2 + EM * 0.06);
+    const n = Math.round(EMPX * 1.5);
+    const small = document.createElement('canvas');
+    small.width = small.height = n;
+    const q = small.getContext('2d', { willReadFrequently: true }) as C2D;
+    q.drawImage(big, 0, 0, n, n);
+    const im = q.getImageData(0, 0, n, n);
+    const d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const al = d[i + 3] ?? 0;
+      d[i + 3] = al > 110 ? 255 : 0;
+      // fewer shades: the flat look of the drawn sprites
+      for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, Math.round((d[i + k] ?? 0) / 36) * 36);
+    }
+    q.putImageData(im, 0, 0);
+    const K = 6;
+    s = document.createElement('canvas');
+    s.width = s.height = n * K;
+    const o = s.getContext('2d') as C2D;
+    o.imageSmoothingEnabled = false;
+    o.drawImage(small, 0, 0, n * K, n * K);
     emCache.set(ch, s);
   }
   return s;

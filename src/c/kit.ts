@@ -40,51 +40,44 @@ export interface PO {
   ra?: number; la?: number; cap?: string; walk?: number; lean?: number; sit?: boolean;
 }
 export function person(c: C2D, x: number, y: number, o: PO = {}) {
+  // the same blocks as the workers, only bigger, so that a face fits: all rectangles, no curves
   const s = o.s ?? 1; const h = o.head ?? 0; const b = o.body ?? 0;
   const skin = o.skin ?? '#f1c27d'; const shirt = o.shirt ?? '#3d5a80'; const hair = o.hair ?? '#3a2a1a';
+  const ink = '#1b1b22';
   c.save(); c.translate(x, y); c.scale(s, s); if (o.lean) c.rotate(o.lean);
-  const sw = o.walk !== undefined ? Math.sin(o.walk) * 0.35 : 0;
-  // legs
-  for (const [lx, k] of [[-4.5, 1], [0.5, -1]] as const) {
-    c.save(); c.translate(lx + 2, o.sit ? -14 : -20); c.rotate(o.sit ? -b * 1.4 : sw * k);
-    R(c, -2, 0, 4, o.sit ? 14 : 20, o.dress ? skin : o.pants ?? '#2b2d42'); R(c, -2 + (b < 0 ? -2.5 : 0), (o.sit ? 14 : 20) - 2.5, 4 + (b !== 0 ? 2.5 : 0), 2.5, '#1b1b22');
-    c.restore();
+  const wk = o.walk !== undefined ? Math.sin(o.walk) * 2.5 : 0;
+  const legC = o.dress ? skin : o.pants ?? '#2a2f45';
+  if (o.sit) { R(c, b < 0 ? -15 : -5, -20, 20, 5, legC); R(c, b < 0 ? -15 : 10, -20, 5, 20, legC); R(c, b < 0 ? -18 : 10, -2, 8, 2, ink); }
+  else {
+    R(c, -6 - wk, -20, 5, 20, legC); R(c, 1 + wk, -20, 5, 20, legC);
+    R(c, -6 - wk + (b < 0 ? -2 : 0), -2, 5 + (b !== 0 ? 2 : 0), 2, ink); R(c, 1 + wk + (b < 0 ? -2 : 0), -2, 5 + (b !== 0 ? 2 : 0), 2, ink);
   }
-  if (o.long) { c.fillStyle = hair; c.beginPath(); c.roundRect(-8.5 - h * 4, -58, 17, 26, 6); c.fill(); }
-  // body
-  c.fillStyle = shirt;
-  if (o.dress) { c.beginPath(); c.moveTo(-6, -42); c.lineTo(6, -42); c.lineTo(10, -11); c.lineTo(-10, -11); c.fill(); }
-  else { c.beginPath(); c.roundRect(-7, -42, 14, 23, 3); c.fill(); }
-  // arms
-  c.lineCap = 'round'; c.lineWidth = 3.6;
-  for (const [sx, ang, dir] of [[6, o.ra ?? 0.12, 1], [-6, o.la ?? 0.12, -1]] as const) {
-    const ex = sx + Math.sin(ang) * 15 * dir; const ey = -39 + Math.cos(ang) * 15;
-    c.strokeStyle = shirt; c.beginPath(); c.moveTo(sx, -39); c.lineTo(ex, ey); c.stroke();
-    c.fillStyle = skin; c.beginPath(); c.arc(ex, ey, 2.1, 0, 7); c.fill();
-  }
-  c.lineCap = 'butt';
-  // head
+  if (o.long) { if (h === 0) { R(c, -11, -58, 5, 24, hair); R(c, 6, -58, 5, 24, hair); } else R(c, h > 0 ? -12 : 5, -58, 7, 26, hair); }
+  const arm = (px: number, a: number, dir: number) => { c.save(); c.translate(px, -39); c.rotate(-a * dir); R(c, -2, 0, 4, 13, shirt); R(c, -2, 13, 4, 4, skin); c.restore(); };
+  arm(-6, o.la ?? 0.1, -1);
+  if (o.dress) { R(c, -6, -42, 12, 10, shirt); R(c, -7, -32, 14, 7, shirt); R(c, -9, -25, 18, 7, shirt); R(c, -10, -18, 20, 7, shirt); }
+  else R(c, -7, -42, 14, 23, shirt);
+  arm(6, o.ra ?? 0.1, 1);
   R(c, -2, -44, 4, 3, skin);
-  c.fillStyle = skin; c.beginPath(); c.arc(0, -51, 8.5, 0, 7); c.fill();
-  if (h !== 0) { c.beginPath(); c.arc(h * 8.6, -49.5, 1.6, 0, 7); c.fill(); }
-  if (!o.bald) { c.fillStyle = hair; c.beginPath(); c.arc(-h * 1.8, -52.5, 8.9, Math.PI * (1.02 - h * 0.1), Math.PI * (1.98 - h * 0.1)); c.fill(); if (h !== 0) { c.beginPath(); c.arc(-h * 5, -51, 5.4, 0, 7); c.fill(); } }
-  if (o.cap) { R(c, -8, -61, 16, 5.5, o.cap); R(c, h >= 0 ? 4 : -13, -57.5, 9, 2, o.cap); }
-  const ex = h * 3.2;
-  for (const dx of [-2.9, 2.9]) {
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(ex + dx, -51.5, 2, 0, 7); c.fill();
-    c.fillStyle = '#111'; c.beginPath(); c.arc(ex + dx + h * 0.9, -51.5, 1.05, 0, 7); c.fill();
-    const inner = -Math.sign(dx);
-    const by = o.brow === 'up' ? -56 : -54.6; const t = o.brow === 'angry' ? 1.5 : o.brow === 'sad' ? -1.3 : 0;
-    c.strokeStyle = '#1b1b22'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(ex + dx - inner * 2, by - t * 0.4); c.lineTo(ex + dx + inner * 2, by + t); c.stroke();
+  R(c, -8, -59, 16, 16, skin);
+  if (h !== 0) R(c, h > 0 ? 8 : -10, -52, 2, 3, skin);
+  if (!o.bald) { R(c, -8, -60, 16, 5, hair); if (h === 0) { R(c, -8, -56, 2, 5, hair); R(c, 6, -56, 2, 5, hair); } else R(c, h > 0 ? -8 : 3, -56, 5, 8, hair); }
+  if (o.cap) { R(c, -8, -63, 16, 5, o.cap); R(c, h >= 0 ? 6 : -13, -59, 7, 2, o.cap); }
+  const ex = h * 3;
+  for (const dx of [-3.5, 3.5]) {
+    R(c, ex + dx - 2, -54, 4, 4, '#fff'); R(c, ex + dx - 1 + h, -53, 2, 2, ink);
+    const inner = dx < 0 ? 1 : -1; // the half of the brow that is nearer the nose
+    const by = o.brow === 'up' ? -57.5 : -56;
+    const t = o.brow === 'angry' ? 1.4 : o.brow === 'sad' ? -1.4 : 0;
+    R(c, ex + dx - 2 + (inner > 0 ? 0 : 2), by - t * 0.5, 2, 1.3, ink); R(c, ex + dx - 2 + (inner > 0 ? 2 : 0), by + t * 0.5, 2, 1.3, ink);
   }
-  const mx = h * 3.4; const my = -46.2;
-  c.strokeStyle = '#5a1f1f'; c.fillStyle = '#5a1f1f'; c.lineWidth = 0.9;
+  const mx = h * 3; const my = -47; const lip = '#7a2e2e';
   const mo = o.mouth ?? 'flat';
-  if (mo === 'o') { c.beginPath(); c.arc(mx + h * 1.2, my, 1.3, 0, 7); c.fill(); }
-  else if (mo === 'smile') { c.beginPath(); c.arc(mx, my - 1.2, 2.6, 0.25, Math.PI - 0.25); c.stroke(); }
-  else if (mo === 'grin') { c.beginPath(); c.arc(mx, my - 1.4, 3, 0, Math.PI); c.fill(); R(c, mx - 2.4, my - 1.4, 4.8, 1, '#fff'); }
-  else if (mo === 'frown') { c.beginPath(); c.arc(mx, my + 1.8, 2.6, Math.PI + 0.3, -0.3); c.stroke(); }
-  else if (mo === 'open') { c.beginPath(); c.ellipse(mx, my + 0.3, 2.2, 1.9, 0, 0, 7); c.fill(); R(c, mx - 1.5, my - 1.2, 3, 0.8, '#fff'); }
-  else { c.beginPath(); c.moveTo(mx - 2, my); c.lineTo(mx + 2, my); c.stroke(); }
+  if (mo === 'o') R(c, mx + h * 1.5 - 1.5, my - 1.5, 3, 3, lip);
+  else if (mo === 'smile') { R(c, mx - 3, my, 6, 1.2, lip); R(c, mx - 4, my - 1.2, 1.2, 1.2, lip); R(c, mx + 2.8, my - 1.2, 1.2, 1.2, lip); }
+  else if (mo === 'grin') { R(c, mx - 4, my - 2, 8, 4, lip); R(c, mx - 3, my - 1.2, 6, 1.6, '#fff'); }
+  else if (mo === 'frown') { R(c, mx - 3, my - 1, 6, 1.2, lip); R(c, mx - 4, my + 0.2, 1.2, 1.2, lip); R(c, mx + 2.8, my + 0.2, 1.2, 1.2, lip); }
+  else if (mo === 'open') { R(c, mx - 3, my - 2.2, 6, 4.4, lip); R(c, mx - 2, my - 2.2, 4, 1, '#fff'); R(c, mx - 4, my + 1.2, 1.2, 1.4, lip); R(c, mx + 2.8, my + 1.2, 1.2, 1.4, lip); }
+  else R(c, mx - 2.5, my - 0.5, 5, 1.2, lip);
   c.restore();
 }

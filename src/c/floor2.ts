@@ -40,8 +40,12 @@ add({
 add({
   id: 'theydontknow', icon: '🥳', x: 1140, y: 640, w: 50, h: 92,
   draw(c, _m, a) {
-    guy(c, 1166, CW, { s: 1.25, shirt: '#6c757d', flip: true, hat: '🥳' });
-    em(c, '🥤', 1152, 700, 8);
+    // alone by the wall at the party, in a party hat, a cup in his hand, sure of his secret
+    R(c, 1186, 650, 2, CW - 650, '#2c2d38');
+    person(c, 1166, CW, { s: 0.95, shirt: '#f4f1ea', pants: '#6c757d', bald: true, brow: 'sad', mouth: 'flat', la: 1.9 });
+    for (let i = 0; i < 4; i++) R(c, 1166 - 4 + i, CW - 60 - i * 3.4, 8 - i * 2, 3.4, i % 2 ? '#e63946' : '#f4f1ea');
+    em(c, '🥤', 1151, CW - 44, 7);
+    for (let i = 0; i < 2; i++) em(c, '🎶', 1196 + i * 12, CW - 30 - ((T.now * 9 + i * 7) % 14), 6);
     if (a < 5) bubble(c, `they don't know\nI found ${foundCount()} memes`, 1150, 664, 6.5, '#f4f1ea', '#333');
   },
   click() { tone(330, 0.3, 'triangle', 0.2, 300); },
