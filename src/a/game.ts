@@ -367,7 +367,15 @@ export class Sim {
   }
   private lastHit = new Map<string, number>();
 
-  constructor() {
+  /** the one long machine: where the ball is put (index of the last gate passed), and the ball itself */
+  spawn = 0;
+  hero: Body | null = null;
+  /** x, y, vx, vy, spin of the ball as it passed the gate it restarts from; and what it had at each gate of this run */
+  spawnState: number[] | null = null;
+  gateStates: Record<number, number[]> = {};
+  constructor(public width = VW, spawn = 0) {
+    this.spawn = spawn;
+    const VW = width;
     const walls = new Body('static');
     walls.add(-1, FLOOR - 0.05, VW + 1, FLOOR - 0.05, 0.05);
     walls.add(-0.05, 0, -0.05, VH + 2, 0.05);

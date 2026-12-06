@@ -6,6 +6,7 @@ import { buildLever } from './lever';
 import { VALVE, buildBalloon } from './balloon';
 import { buildLight, drawMirror } from './optics';
 import { FH, FW, TANK_Y, buildWater, drawFloat } from './water';
+import { buildMachine } from './machine';
 
 export interface LevelDef {
   name: string;
@@ -16,6 +17,8 @@ export interface LevelDef {
   coilRange?: [number, number];
   /** in the long machine: where the cable from the stage before ends, when it is not at the first ball */
   latch?: [number, number];
+  /** metres of wall, when it is wider than one screen */
+  width?: number;
 }
 
 export function mkPart(id: string, type: PartType, hx: number, hy: number, len = 0.55): Part {
@@ -251,6 +254,18 @@ export const LEVELS: LevelDef[] = [
     build: buildGrand,
   },
   workshop,
+  {
+    name: 'MACHINE',
+    toy: 'bear',
+    width: 6.6, // = MW of machine.ts (not imported here as a value: the two modules import each other)
+    parts: () => [mkPart('ramp', 'ramp', 0.74, 0.15, 0.5), mkPart('tramp', 'tramp', 1.18, 0.15, 0.3), mkPart('p1', 'plate', 1.44, 0.2), mkPart('p2', 'plate', 1.44, 0.1), mkPart('bar', 'bar', 1.7, 0.2), mkPart('bulb', 'bulb', 1.7, 0.09)],
+    slots: [
+      { id: 'h1', x: 5.3, y: 1.5, a: 0, accepts: ['plate'] },
+      { id: 'h2', x: 5.3, y: 1.54, a: 0, accepts: ['plate'] },
+      { id: 's', x: 3.9, y: 1.45, a: 0, accepts: ['bar', 'bulb'] },
+    ],
+    build: buildMachine,
+  },
 ];
 
 export { FLOOR };
