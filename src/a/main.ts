@@ -1104,7 +1104,7 @@ function drawHud(c: Ctx, time: number): void {
 }
 
 /** where the ghost hand takes each part of the machine (a solution that works) */
-const HINT_TO: Record<string, [number, number, number]> = { ramp: [0.72, 1.44, -0.28], tramp: [2.25, 0.45, 0], bar: [3.9, 1.45, 0], p1: [5.3, 1.5, 0], p2: [5.3, 1.54, 0] };
+const HINT_TO: Record<string, [number, number, number]> = { ramp: [0.72, 1.44, -0.28], tramp: [2.25, 0.45, 0] };
 let traySq = 1;
 let hintOn = false; // the arrow is on the screen (for the tests)
 function drawHint(c: Ctx): void {

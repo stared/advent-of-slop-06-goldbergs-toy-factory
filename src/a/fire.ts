@@ -107,6 +107,10 @@ export interface FireOpts {
   plateLens?: number[];
   /** the glass cylinder bursts above this pressure, Pa */
   burst?: number;
+  /** one hammer of this mass, kg, and no plates */
+  mass?: number;
+  /** m, where the hammer hangs (its centre); 1.45 if not given */
+  hang?: number;
   held: boolean; // the hammer waits for release()
   thermo: [number, number, number];
   plot: [number, number, number, number];
@@ -122,8 +126,9 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
   const A = 4e-4; // m^2
   const BW = 0.035; // drawn half bore
   const lens = o.plateLens ?? Array.from({ length: o.plates }, () => 0.55);
-  const plates = lens.length;
-  const mass = 1 + lens.reduce((a, l) => a + plateMass(l), 0);
+  const plates = o.mass ? 0 : lens.length;
+  const mass = o.mass ?? 1 + lens.reduce((a, l) => a + plateMass(l), 0);
+  const HANG = o.hang ?? 1.45;
   const BURST = o.burst ?? Infinity;
   let burst = false;
   let catchT = -1; // the tinder glows, a moment later the cord catches
@@ -136,7 +141,7 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
   piston.damp = 3;
   piston.tag = 'piston';
   // --- hammer ---
-  const hammer = S.slider(X, 0, 0, 1, 1.45, mass);
+  const hammer = S.slider(X, 0, 0, 1, HANG, mass);
   hammer.add(-0.05, 0, 0.05, 0, 0.03);
   hammer.tag = 'hammer';
   hammer.frozen = o.held;
@@ -247,7 +252,18 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
       for (const s of [-1, 1]) line(c, [X + s * 0.1, 0.62, X + s * 0.1, 1.63], '#8d979e', LW * 1.6);
       line(c, [X - 0.1, 1.63, X + 0.1, 1.63], '#8d979e', LW * 1.6);
       const latch = dropT >= 0 && S.t > dropT ? 0.03 : 0;
-      box(c, X + 0.085 + latch, 1.4, 0.05, 0.02, COL.brass, 0.004, LW * 0.7);
+      if (o.mass) {
+        // the latch is on the left, and the fall is written under the hammer
+        box(c, X - 0.135 - latch, HANG - 0.05, 0.05, 0.02, COL.brass, 0.004, LW * 0.7);
+        if (dropT < 0) {
+          const top = HANG - 0.036;
+          const bot = CY + L0 + 0.188;
+          line(c, [X - 0.06, bot, X - 0.06, top], 'rgba(42,32,25,0.55)', LW * 0.5);
+          line(c, [X - 0.07, bot, X - 0.05, bot], 'rgba(42,32,25,0.55)', LW * 0.5);
+          line(c, [X - 0.07, top, X - 0.05, top], 'rgba(42,32,25,0.55)', LW * 0.5);
+          text(c, Math.round((top - bot + 0.012) * 100) + ' cm', X + 0.02, (top + bot) / 2, 0.026, INK);
+        }
+      } else box(c, X + 0.085 + latch, HANG - 0.05, 0.05, 0.02, COL.brass, 0.004, LW * 0.7);
       // stand
       box(c, X - 0.09, FLOOR, 0.18, CY - FLOOR, COL.navy, 0.006);
       // thermometer
@@ -321,7 +337,7 @@ export function fireModule(S: Sim, o: FireOpts): { release: () => void } {
       // hammer with its plates
       const hy = hammer.y;
       box(c, X - 0.085, hy - 0.03, 0.17, 0.06, COL.red, 0.008);
-      text(c, '1 kg', X, hy - 0.001, 0.03, '#fbe9d8');
+      text(c, (o.mass ?? 1) + ' kg', X, hy - 0.001, 0.03, '#fbe9d8');
       for (let i = 0; i < plates; i++) {
         box(c, X - 0.085, hy + 0.03 + i * 0.04, 0.17, 0.04, '#59636b', 0.006);
         text(c, plateLabel(lens[i]!), X, hy + 0.05 + i * 0.04, 0.026, '#e9e2cf');

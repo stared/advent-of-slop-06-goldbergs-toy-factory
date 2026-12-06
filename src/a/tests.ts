@@ -229,8 +229,9 @@ export function physTests(): Check[] {
     out.push(check('flight: how far beyond the lip the ball is after falling 25 cm, m', p['xFall']!, p['vLip']! * Math.sqrt((2 * p['hFall']!) / G), 0.01));
     out.push(check('flight: the same from the heights alone, less the 1.7 % of speed lost in the bend, m', p['xFall']!, FLIGHT.range(p['hRamp']!, p['hFall']!) * (1 - FLIGHT.LOSS), 0.005));
     out.push(check('flight: the middle slot stands where the ball comes down, m', FLIGHT.SLOTS[1]!, p['xFall']!, 0.01));
-    out.push(check('Atwood: tension of the thread with 1.5 kg against 1.18 kg, N', p['tension']!, PULLEY.tension(PULLEY.PAN + PULLEY.BALL, 1.5), 0.02));
-    out.push(check('Archimedes: draft of the cork block (0.96 kg) with the 0.88 kg ball aboard, m', p['draftBall']!, LOCK.draft(240 * LOCK.FW * LOCK.FH * LOCK.D + 0.88), 0.03));
+    out.push(check('Atwood: tension of the thread with bucket and sand (1.5 kg) against 1.18 kg, N', p['tension']!, PULLEY.tension(PULLEY.PAN + PULLEY.BALL, 1.5), 0.02));
+    out.push(check('Archimedes: draft of the cork bridge (0.96 kg) once the ball is across, m', p['draft']!, LOCK.draft(LOCK.CORK * LOCK.FW * LOCK.FH * LOCK.D), 0.03));
+    out.push(check('Archimedes: the deck dips under the 0.88 kg ball at least by what the weight alone asks (M/ρ)(1/A − 1/A tank), m (1 = yes)', p['deck0']! - p['deckLow']! >= LOCK.dip(0.88) && p['deck0']! - p['deckLow']! < 2.5 * LOCK.dip(0.88) ? 1 : 0, 1, 0));
     out.push(check('reflection: photocell current with the beam turned straight up, A', p['cellAim']!, LIGHT.RESP * LIGHT.P * 0.95, 1e-6));
     out.push(check('bimetal: warming at which the tip of a 35 cm brass-steel strip has moved 6 cm, K', p['dTdrop']!, 0.06 / STRIP.tip(1), 0.01));
     {
@@ -252,13 +253,17 @@ export function physTests(): Check[] {
     }
     out.push(check('resonance: the 25 cm pendulum, shaken ±1 cm once a second, reaches 20° within the 6 s of the clockwork (1 = yes)', p['tKnock']! > 1 && p['tKnock']! < RES.RUN ? 1 : 0, 1, 0));
     out.push(check('hanukkiah: s from the lit shamash, four wicks on, to the burnt thread', p['tThread']!, 4 * 0.22 + 0.45, 0.01));
-    out.push(check('gears 24 : 24: way of the cart when the claw opens, against the train\'s own equation, m', p['cartAt']!, GEAR.way(1, p['tDelay']!), 0.005));
+    out.push(check('belt at 1 : 1: way of the cart when the claw opens, against the train\'s own equation, m', p['cartAt']!, GEAR.way(1, p['tDelay']!), 0.005));
     {
-      // the train alone, 36 : 12: its speed after 2 s against (spring - load) / fan
+      // the train alone, belt at 1 : 2: its speed after 20 s against (spring - load) / fan; at 1 : 3 the load is more than the spring's torque
       let w = 0;
-      for (let i = 0; i < 2 / DT; i++) w = GEAR.step(w, 3, DT);
-      out.push(check('gears 36 : 12: the first gear settles under the heavier load, rad/s', w, GEAR.settle(3), 0.001));
-      out.push(check('gears 36 : 12: speed of the cart, m/s', w * 3 * GEAR.RB, 0.2955, 0.005));
+      for (let i = 0; i < 20 / DT; i++) w = GEAR.step(w, 2, DT);
+      out.push(check('belt at 1 : 2: the spring settles under the heavier load, rad/s', w, GEAR.settle(2), 0.001));
+      let w3 = 0;
+      for (let i = 0; i < 2 / DT; i++) w3 = GEAR.step(w3, 3, DT);
+      out.push(check('belt at 1 : 3: 3 × 0.047 N m against 0.1 N m, the spring stands, rad/s', w3, 0, 0));
+      out.push(check('cones: the ratio halfway along is 1', GEAR.ratio(GEAR.RAIL / 2), 1, 1e-9));
+      out.push(check('cones: railOf is the inverse of ratio', GEAR.ratio(GEAR.railOf(1.7)), 1.7, 1e-9));
     }
     {
       // a 50 cm pendulum shaken off its own period for 80 s: the swing it settles to
@@ -286,7 +291,7 @@ export function physTests(): Check[] {
       }
     }
     out.push(check('RC: time for 330 µF to reach 63.2 % of 9 V through 10 kΩ, s', p['tDelay']!, DELAY.R * 330e-6, 0.005));
-    out.push(check('gears 24 : 24: way of the cart in that time, nearly 10 cm/s times R C, m', p['cartAt']!, DELAY.V * DELAY.R * 330e-6, 0.02));
+    out.push(check('belt at 1 : 1: way of the cart in that time, 10 cm/s times (R C less the time the train takes to come up to speed), m', p['cartAt']!, DELAY.V * (DELAY.R * 330e-6 - GEAR.inertia(1) / GEAR.C), 0.02));
     out.push(check('lever 4 : 1: rise of the short arm when the long one drops 15 cm, m', p['rise']!, 0.1 * Math.asin(LEVER.DROP / 0.44), 0.05));
     out.push(check('lift: stall current with the rheostat at 2 Ω stays under the fuse, A', p['Ipeak']!, LIFT.U / (LIFT.R_BAT + LIFT.R_MOT + LIFT.R_OK), 0.02));
     const bar = runMachine([['rh', 's', 0]]);

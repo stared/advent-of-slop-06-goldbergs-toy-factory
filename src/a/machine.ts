@@ -73,7 +73,7 @@ export function stageX(): number[] {
   const L = lay();
   return [0.8, 2.2, 3.9, ...MIDS.map((m, k) => L.ox[k]! + m.at), 4.86 + L.T, 5.6 + L.T, 5.3 + GAP + L.T, 6.16 + GAP + L.T, 6.1 + GAP + G2 + L.T, 6.0 + GAP + G2 + L.T, 6.45 + GAP + G2 + L.T];
 }
-const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', fulc: 'LEVER', pen: 'RESONANCE', rh: 'ELECTRICITY', p1: 'FIRE', p2: 'FIRE', p3: 'FIRE', sA: 'HEAT', sB: 'HEAT', wA: 'PRESSURE', wD: 'PRESSURE', wB: 'PRESSURE', wC: 'PRESSURE', gA: 'GEARS', gB: 'GEARS', gC: 'GEARS', trim: 'DELAY' };
+const PART_STAGE: Record<string, string> = { ramp: 'GRAVITY', tramp: 'ENERGY', fulc: 'LEVER', pen: 'RESONANCE', rh: 'ELECTRICITY', ham: 'FIRE', ct: 'HEAT', reed: 'PRESSURE', belt: 'GEARS', trim: 'DELAY' };
 /** the stage a part belongs to */
 export function stageOfPart(p: Part): number {
   const own = PART_STAGE[p.id];
@@ -88,7 +88,7 @@ export function gateOfPart(p: Part): number {
 /** one build of the whole machine that boxes the toy (for the tests, and for the first hint) */
 export function solution(): Placement[] {
   const L = lay();
-  return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['rh', 's', (LIFT.R_OK / LIFT.RH) * LIFT.RAIL], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['fulc', 'f', LEVER.D1[1]! - LEVER.R0], ['pen', 'pen', 0.25 - RES.L0], ['p1', 'h1'], ['p2', 'h2'], ['wB', 'ws'], ['sA', 'b'], ['gB', 'gs'], ['trim', 'rt', DELAY.railOf(DELAY.R)]];
+  return [['ramp', 0.72, 1.44, -0.28], ['tramp', 2.25, 0.45, 0], ['rh', 's', (LIFT.R_OK / LIFT.RH) * LIFT.RAIL], ...MIDS.flatMap((m, k) => m.solve(L.ox[k]!)), ['fulc', 'f', LEVER.D1[1]! - LEVER.R0], ['pen', 'pen', 0.25 - RES.L0], ['ham', 'hm', FIREP.OK - FIREP.H0], ['reed', 'rd', PRESS.REED - PRESS.R0], ['ct', 'ct', STRIP.C_OK - STRIP.C0], ['belt', 'bl', GEAR.railOf(1)], ['trim', 'rt', DELAY.railOf(DELAY.R)]];
 }
 /** a part that is in the machine from the start, on its rail at a setting that does not work yet */
 function stand(p: Part, slot: string, x: number, y: number): Part {
@@ -98,7 +98,7 @@ function stand(p: Part, slot: string, x: number, y: number): Part {
   return p;
 }
 export function machineParts(): Part[] {
-  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), stand(mkPart('rh', 'wiper', 0, 0), 's', 3.8 + LIFT.RAIL, 1.45), ...MIDS.flatMap((m, k) => m.parts(lay().ox[k]!)), mkPart('fulc', 'wedge', 0, 0), stand(mkPart('pen', 'bob', 0, 0, -0.25), 'pen', 5.68 + lay().T, 1.6 - 0.4), mkPart('p1', 'plate', 0, 0, 0.5), mkPart('p2', 'plate', 0, 0, 1), mkPart('p3', 'plate', 0, 0, 3), mkPart('sA', 'strip', 0, 0, 0.13), mkPart('sB', 'stripR', 0, 0, 0.13), mkPart('wA', 'piston', 0, 0, 1), mkPart('wD', 'piston', 0, 0, 2), mkPart('wB', 'piston', 0, 0, 5), mkPart('wC', 'piston', 0, 0, 15), mkPart('gA', 'gears', 0, 0, 1 / 3), mkPart('gB', 'gears', 0, 0, 1), mkPart('gC', 'gears', 0, 0, 3), stand(mkPart('trim', 'wiper', 0, 0), 'rt', 6.4 + GAP + G2 + lay().T, 1.2)];
+  return [mkPart('ramp', 'ramp', 0, 0, 0.5), mkPart('tramp', 'tramp', 0, 0, 0.3), stand(mkPart('rh', 'wiper', 0, 0), 's', 3.8 + LIFT.RAIL, 1.45), ...MIDS.flatMap((m, k) => m.parts(lay().ox[k]!)), mkPart('fulc', 'wedge', 0, 0), stand(mkPart('pen', 'bob', 0, 0, -0.25), 'pen', 5.68 + lay().T, 1.6 - 0.4), stand(mkPart('ham', 'hammer', 0, 0, FIREP.M), 'hm', 5.3 + GAP + lay().T, FIREP.H0), stand(mkPart('reed', 'reed', 0, 0), 'rd', 6.36 + GAP + lay().T, 1.19 + 0.04), stand(mkPart('ct', 'contact', 0, 0), 'ct', 6.25 + GAP + G2 + lay().T, STRIP.Y + 0.05), stand(mkPart('belt', 'belt', 0, 0), 'bl', 5.86 + GAP + G2 + lay().T + GEAR.RAIL, 0.81), stand(mkPart('trim', 'wiper', 0, 0), 'rt', 6.4 + GAP + G2 + lay().T, 1.2)];
 }
 let slotCache: Slot[] | null = null;
 export function machineSlots(): Slot[] {
@@ -108,12 +108,11 @@ export function machineSlots(): Slot[] {
     ...MIDS.flatMap((m, k) => m.slots(L.ox[k]!)),
     { id: 'f', x: 4.647 + L.T + LEVER.R0 * Math.cos(LEVER.TILT), y: 1.08 - LEVER.R0 * Math.sin(LEVER.TILT) - 0.035, a: 0, accepts: ['wedge'], rail: [(LEVER.R1 - LEVER.R0) * Math.cos(LEVER.TILT), -(LEVER.R1 - LEVER.R0) * Math.sin(LEVER.TILT)], step: 0.002 },
     { id: 'pen', x: 5.68 + L.T, y: 1.6 - RES.L0, a: 0, accepts: ['bob'], rail: [0, -(RES.L1 - RES.L0)], step: 0.005 }, // the bauble is slid along its string: 10 to 50 cm
-    { id: 'h1', x: 5.3 + GAP + L.T, y: 1.5, a: 0, accepts: ['plate'] },
-    { id: 'ws', x: 6.06 + GAP + L.T, y: 1.2, a: 0, accepts: ['piston'] },
-    { id: 'gs', x: 5.95 + GAP + G2 + L.T, y: 0.8, a: 0, accepts: ['gears'] },
+    { id: 'hm', x: 5.3 + GAP + L.T, y: FIREP.H0, a: 0, accepts: ['hammer'], rail: [0, FIREP.H1 - FIREP.H0], step: 0.01 }, // the hammer is hung at a height between its guides
+    { id: 'rd', x: 6.36 + GAP + L.T, y: 1.19 + PRESS.R0, a: 0, accepts: ['reed'], rail: [0, PRESS.R1 - PRESS.R0], step: 0.0025 }, // the reed switch slides along the open arm: 2 to 11.5 cm above the resting level
+    { id: 'bl', x: 5.86 + GAP + G2 + L.T, y: 0.81, a: 0, accepts: ['belt'], rail: [GEAR.RAIL, 0], step: 0.0025 }, // the belt slides along the two cones: 1 : 3 at the left end, 3 : 1 at the right
     { id: 'rt', x: 6.4 + GAP + G2 + L.T, y: 1.2, a: 0, accepts: ['wiper'], rail: [DELAY.RAIL, 0], step: 0.002 }, // the trimmer: 1 kΩ at the left end, 33 kΩ at the right, each step the same part more
-    { id: 'h2', x: 5.3 + GAP + L.T, y: 1.54, a: 0, accepts: ['plate'] },
-    { id: 'b', x: 6.07 + GAP + G2 + L.T, y: 1.45, a: 0, accepts: ['strip', 'stripR'] },
+    { id: 'ct', x: 6.25 + GAP + G2 + L.T, y: STRIP.C0, a: 0, accepts: ['contact'], rail: [0, STRIP.C1 - STRIP.C0], step: 0.002 }, // the contact slides up and down past the strip's tip
   ];
   return slotCache;
 }
@@ -124,6 +123,10 @@ export const STRIP = {
   H: 1e-3, // m, both layers together
   L: 0.35, // m
   DT: 150, // K over the candle
+  Y: 1.45, // m, where the strip is clamped
+  C0: 1.32, // m, the lowest the contact can stand
+  C1: 1.52, // the highest
+  C_OK: 1.386, // the known good place: 6 cm under the tip
   tip: (dT: number): number => ((3 * (19e-6 - 12e-6) * dT) / (2 * 1e-3)) * 0.35 ** 2 * 0.5,
 };
 /** the lever: a ball in the cup at one end has to raise the hammer's latch rod at the other by 2 cm */
@@ -137,6 +140,14 @@ export const LEVER = {
   DROP: 0.15, // m the cup end can go down before it meets its stop
   NEED: 0.02, // m the rod has to rise
   TILT: 0.35, // rad, how the beam lies at rest (cup end up)
+};
+/** fire: one hammer; how high it hangs over the piston is what is set */
+export const FIREP = {
+  M: 3, // kg
+  ANVIL: 0.792, // m, where the hammer's centre is when it meets the piston's rod
+  H0: 0.95, // m, the lowest it can hang (its centre)
+  H1: 1.6, // the highest
+  OK: 1.3, // the known good height (0.45 to 0.56 m of fall work)
 };
 /** m of wall between the lever and the fire piston, where the pendulum hangs */
 const GAP = 0.9;
@@ -152,7 +163,9 @@ export const PRESS = {
   ZETA: 0.5, // damping of the column
   DROP: 0.03, // m the weight falls when its thread burns
   STROKE: 0.15, // m the piston can go down before it stands on the bend
-  REED: 0.08, // m above the resting level
+  REED: 0.08, // m above the resting level: where the reed switch has to stand
+  R0: 0.02, // m above the resting level: the lower end of the reed's rail
+  R1: 0.115, // its upper end
   BAND: 0.012, // m either way within which the reed closes
   HOLD: 0.5, // s it has to stay closed
   RIM: 0.12, // m above the resting level: the open arm ends there
@@ -229,8 +242,18 @@ export const GEAR = {
   TAU: 0.1, // N m, the mainspring
   I1: 2e-4, // kg m², spring barrel and first gear
   I2: 1e-4, // kg m², second gear and drum
-  M: 0.5, // kg, cart and box
-  F: 0.5 * 0.01 * 9.81, // N, rolling resistance of the cart
+  M: 6, // kg, cart and box
+  F: 6 * 0.05 * 9.81, // N, rolling resistance of the cart on its felt track
+  RAIL: 0.18, // m, the length of the two cones
+  RA: 0.012, // m, the thin end of a cone
+  RZ: 0.036, // m, the thick end
+  /** turns of the drum's cone for one of the spring's, with the belt t m along */
+  ratio: (t: number): number => {
+    const u = Math.max(0, Math.min(1, t / GEAR.RAIL));
+    return (GEAR.RA + (GEAR.RZ - GEAR.RA) * u) / (GEAR.RZ - (GEAR.RZ - GEAR.RA) * u);
+  },
+  /** m along the cones for a ratio n */
+  railOf: (n: number): number => (GEAR.RAIL * (GEAR.RZ * n - GEAR.RA)) / ((GEAR.RZ - GEAR.RA) * (1 + n)),
   RB: 0.1 / (2 * Math.PI), // m, the drum: 10 cm of belt a turn
   /** N m s, the fan: set so that with 24 : 24 the first gear settles at one turn a second */
   get C(): number {
@@ -241,7 +264,7 @@ export const GEAR = {
   /** rad/s the first gear settles at */
   settle: (n: number): number => (GEAR.TAU - n * GEAR.F * GEAR.RB) / GEAR.C,
   /** one step of the first gear's angular velocity */
-  step: (w: number, n: number, dt: number): number => w + (dt * (GEAR.TAU - GEAR.C * w - n * GEAR.F * GEAR.RB)) / GEAR.inertia(n),
+  step: (w: number, n: number, dt: number): number => Math.max(0, w + (dt * (GEAR.TAU - GEAR.C * w - n * GEAR.F * GEAR.RB)) / GEAR.inertia(n)), // a load too heavy for the spring just stands
   /** m the cart has gone t seconds after the start */
   way: (n: number, t: number): number => {
     const tc = GEAR.inertia(n) / GEAR.C;
@@ -397,7 +420,10 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const claw = S.claw(6.25 + GAP + G2 + T, 1.2, 'bear');
   let burn = -1; // -1: candle not lit; then 0..1: how warm the strip is
   // ---- heat: the fuse lights a candle under a bimetal strip; brass grows more than steel, so the strip curls towards its steel side
-  const strip = parts.find((p) => p.slot === 'b');
+  const strip: { type: string } | null = { type: 'strip' }; // brass on top
+  const ctP = parts.find((p) => p.slot === 'ct');
+  const yc = ctP ? ctP.y : -1; // the middle of the contact's two leaves
+  S.probes['contactY'] = yc;
   const SX = 5.9 + GAP + G2 + T; // clamp of the strip
   const SY = 1.45;
   const SL = 0.35;
@@ -409,7 +435,10 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const HAN = { STEP: 0.22, THREAD: 0.45 }; // s from one wick to the next; s for the flame to burn through the thread
   let hanAt = -1;
   let hanDone = false;
-  const pist = parts.find((p) => p.slot === 'ws');
+  const pist: { len: number } | null = { len: 5 }; // the piston's arm is as wide as the open one
+  const reedP = parts.find((p) => p.slot === 'rd');
+  const reedH = reedP ? reedP.y - 1.19 : -1; // m above the resting level; no reed: nothing to close
+  S.probes['reedH'] = reedH;
   const UX = 5.86 + GAP + T; // the left edge of the U-tube's bay
   let ux = 0; // m the far level has risen
   let uv = 0;
@@ -420,10 +449,13 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const lit = (k: number): boolean => hanAt >= 0 && S.t - hanAt >= Math.abs(k) * HAN.STEP; // k = -4..4, 0 is the shamash
   const threadGone = (): boolean => hanAt >= 0 && S.t - hanAt >= 4 * HAN.STEP + HAN.THREAD;
   // ---- fire: the hammer falls on the fire piston; the tinder lights the fuse
+  const hamY = parts.find((p) => p.slot === 'hm')?.y ?? FIREP.H0;
+  S.probes['hang'] = hamY - FIREP.ANVIL;
   const fire = fireModule(S, {
     X: 5.3 + GAP + T,
     plates: 0,
-    plateLens: ['h1', 'h2'].flatMap((id) => parts.filter((p) => p.slot === id).map((p) => p.len)),
+    mass: FIREP.M,
+    hang: hamY,
     burst: 29 * 101325,
     held: true,
     thermo: [5.64 + GAP + T, 0.62, 0.1],
@@ -439,7 +471,9 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   const rTrim = trim ? DELAY.ohms(trim.x - (6.4 + GAP + G2 + T)) : 1e12;
   const cap = trim ? { len: DELAY.C * 1e6 } : null; // without the wiper the capacitor never charges
   S.probes['Rk'] = rTrim / 1000;
-  const gear = parts.find((p) => p.slot === 'gs');
+  const beltP = parts.find((p) => p.slot === 'bl');
+  const gear = beltP ? { len: GEAR.ratio(beltP.x - (5.86 + GAP + G2 + T)) } : null;
+  S.probes['ratio'] = gear ? gear.len : 0;
   let turn = 0; // turns of the first gear
   let gw = 0; // rad/s of the first gear
   const cart = S.slider(DELAY.X0 + T, FLOOR, 1, 0, 0, 40);
@@ -456,15 +490,15 @@ export function buildMachine(S: Sim, parts: Part[]): void {
   // the wires of the last stages: charges run along each while its current flows, so it can be seen what sets off what
   const O2 = GAP + G2 + T;
   const wReed = [
-    mkWire([UX + 0.5, 1.282, UX + 0.5, 1.37, UX + G2 + 0.09, 1.37, UX + G2 + 0.09, 1.325], () => (burn >= 0 ? 1 : 0)),
-    mkWire([UX + G2 + 0.12, 1.262, UX + G2 + 0.12, 1.2, UX + 0.5, 1.2, UX + 0.5, 1.258], () => (burn >= 0 ? 1 : 0)),
+    mkWire([UX + 0.5, 1.19 + Math.max(reedH, 0.02) + PRESS.BAND, UX + 0.5, 1.37, UX + G2 + 0.09, 1.37, UX + G2 + 0.09, 1.325], () => (burn >= 0 ? 1 : 0)),
+    mkWire([UX + G2 + 0.12, 1.262, UX + G2 + 0.12, 1.2, UX + 0.54, 1.2, UX + 0.54, 1.19 + Math.max(reedH, 0.02), UX + 0.523, 1.19 + Math.max(reedH, 0.02)], () => (burn >= 0 ? 1 : 0)),
   ];
   const iCharge = (): number => (contact >= 0 && trim ? 0.25 + (1.5 * (DELAY.V0 - vc)) / DELAY.V0 : 0); // the charging current fades as the capacitor fills
   const wDelay = [
-    mkWire([6.275 + O2, 1.4, 6.36 + O2, 1.4, 6.36 + O2, 1.2, 6.68 + O2, 1.2, 6.68 + O2, 1.075], iCharge),
-    mkWire([6.68 + O2, 0.965, 6.68 + O2, 0.84, 6.33 + O2, 0.84, 6.33 + O2, 1.372, 6.275 + O2, 1.372], iCharge),
+    mkWire([6.275 + O2, yc + 0.014, 6.36 + O2, yc + 0.014, 6.36 + O2, 1.2, 6.68 + O2, 1.2, 6.68 + O2, 1.075], iCharge),
+    mkWire([6.68 + O2, 0.965, 6.68 + O2, 0.84, 6.33 + O2, 0.84, 6.33 + O2, yc - 0.014, 6.275 + O2, yc - 0.014], iCharge),
     // a branch to the pawl on the clockwork's gear: the same contact lets the cart go
-    mkWire([6.33 + O2, 0.905, 5.89 + O2, 0.905], () => (contact >= 0 ? 1 : 0)),
+    mkWire([6.33 + O2, 0.92, 5.845 + O2, 0.92], () => (contact >= 0 ? 1 : 0)),
     // from the voltmeter's relay to the claw
     mkWire([6.82 + O2, 1.095, 6.82 + O2, 1.62, 6.29 + O2, 1.62], () => (dropped ? 1 : 0)),
   ];
@@ -481,6 +515,8 @@ export function buildMachine(S: Sim, parts: Part[]): void {
     ['m g / A = ρ g h', 6.17 + GAP + T, 1.63, 0.028, 6.26 + GAP + T, 1.36],
     ['τ = R · C', 6.4 + GAP + G2 + T, 0.98, 0.03, 6.66 + GAP + G2 + T, 1.03],
     ['T · V ^ (γ−1) = const', 4.93 + GAP + T, 0.53, 0.026, 5.31 + GAP + T, 0.48],
+    ['τ₁ = n · τ₂', 6.16 + GAP + G2 + T, 0.745, 0.024],
+    ['m g h = n Cv ΔT', 5.3 + GAP + T, 1.7, 0.026],
     ['α brass > α steel', 5.9 + GAP + G2 + T, 1.52, 0.026],
   );
   S.probes['gate'] = spawn;
@@ -614,7 +650,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
             uT += dt;
             S.probes['uRise'] = ux;
             S.probes['uPeak'] = Math.max(S.probes['uPeak'] ?? 0, ux);
-            reedT = Math.abs(ux - PRESS.REED) < PRESS.BAND ? reedT + dt : 0;
+            reedT = Math.abs(ux - reedH) < PRESS.BAND ? reedT + dt : 0;
             if (reedT > PRESS.HOLD && burn < 0) {
               burn = 0; // the reed has closed: the glow wire lights the log under the strip
               S.probes['reed'] = S.t;
@@ -631,12 +667,12 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         if (burn < 0.98) S.keepAlive();
         S.probes['bend'] = bend();
         // the ring of the claw's string hangs on the tip: when the tip dips, it slides off
-        if (contact < 0 && bend() < -0.06) {
+        if (contact < 0 && ctP && yc < SY - 0.016 && bend() <= yc - SY + 0.004) {
           // the tip presses the two leaves of the contact together: the cart is let go, the capacitor starts to charge
           contact = S.t;
           S.probes['contact'] = S.t;
           S.probes['dTdrop'] = STRIP.DT * burn; // K above the room when the contact closed
-          S.probes['stage'] = LEVER_G + (gear ? 6 : 5); // with gears the cart runs, and the capacitors come
+          S.probes['stage'] = LEVER_G + 5; // the cart's drive is next
           if (!S.quiet) fx.tone(660, 0.08, 'square', 0.05);
         }
       }
@@ -652,6 +688,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           S.keepAlive();
         }
         cart.sv = stop ? 0 : gw * gear.len * GEAR.RB;
+        if (cart.s > 0.02 && (S.probes['stage'] ?? 0) < LEVER_G + 6) S.probes['stage'] = LEVER_G + 6; // the cart runs: what is left is the delay
         cart.frozen = stop;
         if (cap && !dropped) {
           vc += (dt * (DELAY.V0 - vc)) / (rTrim * cap.len * 1e-6);
@@ -698,28 +735,59 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           const AX = 5.89 + GAP + G2 + T;
           const BX = 6.01 + GAP + G2 + T;
           const GY = 0.8;
-          line(c, [BX, GY, 5.76 + GAP + G2 + T, FLOOR + 0.02, DELAY.X0 + T + DELAY.RUN + 0.2, FLOOR + 0.02], '#5a4630', LW * 0.6);
+          line(c, [5.82 + GAP + G2 + T, 0.745, 5.76 + GAP + G2 + T, FLOOR + 0.02, DELAY.X0 + T + DELAY.RUN + 0.2, FLOOR + 0.02], '#5a4630', LW * 0.6);
           disc(c, 5.76 + GAP + G2 + T, FLOOR + 0.02, 0.01, COL.brass, LW * 0.5);
           disc(c, DELAY.X0 + T + DELAY.RUN + 0.2, FLOOR + 0.02, 0.01, COL.brass, LW * 0.5);
-          if (gear) {
-            const n1 = Math.round((48 * gear.len) / (1 + gear.len));
-            drawGear(c, AX, GY, n1, turn * 2 * Math.PI, COL.brass);
-            drawGear(c, BX, GY, 48 - n1, -turn * 2 * Math.PI * gear.len + Math.PI / (48 - n1), '#aab3b8');
-            text(c, String(n1), AX, GY - 0.002, 0.022, INK);
-            text(c, String(48 - n1), BX, GY - 0.002, 0.022, INK);
-          } else {
-            disc(c, AX, GY, 0.012, COL.brass, LW * 0.6);
-            disc(c, BX, GY, 0.016, '#aab3b8', LW * 0.6);
-          }
-          text(c, 'spring + fan: 1 turn / s', AX - 0.02, GY + 0.16, 0.02, 'rgba(42,32,25,0.75)');
           {
-            // the pawl: a magnet lifts it off the gear when the strip's contact closes
-            const rA = gear ? Math.round((48 * gear.len) / (1 + gear.len)) * 0.0025 : 0.012;
+            // two cones, thick end against thin end: the spring turns the upper one, the lower one carries the drum of the cart's belt
+            const x0 = 5.86 + GAP + G2 + T;
+            const x1 = x0 + GEAR.RAIL;
+            const cone = (y: number, ra: number, rb: number, ph: number, fill: string): void => {
+              c.beginPath();
+              c.moveTo(x0, y - ra);
+              c.lineTo(x1, y - rb);
+              c.lineTo(x1, y + rb);
+              c.lineTo(x0, y + ra);
+              c.closePath();
+              c.fillStyle = fill;
+              c.fill();
+              c.strokeStyle = INK;
+              c.lineWidth = LW * 0.8;
+              c.stroke();
+              for (let k = 0; k < 4; k++) {
+                const a = ph + (k * Math.PI) / 2;
+                if (Math.cos(a) > 0) line(c, [x0, y + ra * Math.sin(a), x1, y + rb * Math.sin(a)], 'rgba(42,32,25,0.45)', LW * 0.5);
+              }
+              line(c, [x0 - 0.03, y, x0, y], '#59636b', LW * 1.6);
+              line(c, [x1, y, x1 + 0.02, y], '#59636b', LW * 1.6);
+            };
+            const n = gear ? gear.len : 0;
+            cone(0.86, GEAR.RA, GEAR.RZ, turn * 2 * Math.PI, COL.brass);
+            cone(0.76, GEAR.RZ, GEAR.RA, turn * 2 * Math.PI * n, '#aab3b8');
+            // the spring's barrel on the upper shaft, the drum on the lower
+            disc(c, x0 - 0.04, 0.86, 0.026, COL.brass, LW * 0.7);
+            line(c, [x0 - 0.04, 0.86, x0 - 0.04 + 0.022 * Math.cos(turn * 2 * Math.PI), 0.86 + 0.022 * Math.sin(turn * 2 * Math.PI)], INK, LW * 0.6);
+            disc(c, x0 - 0.04, 0.76, 0.016, '#8d979e', LW * 0.7);
+            if (beltP) {
+              const u = (beltP.x - x0) / GEAR.RAIL;
+              const r1 = GEAR.RA + (GEAR.RZ - GEAR.RA) * u;
+              const r2 = GEAR.RZ - (GEAR.RZ - GEAR.RA) * u;
+              box(c, beltP.x - 0.008, 0.76 - r2 - 0.004, 0.016, 0.1 + r1 + r2 + 0.008, '#5a4630', 0.005, LW * 0.6);
+              const m = ((turn * 2 * Math.PI * r1) % 0.03) + 0.03;
+              for (let q = 0; q < 5; q++) {
+                const yy = 0.76 - r2 + ((m + q * 0.03) % (0.1 + r1 + r2));
+                line(c, [beltP.x - 0.006, yy, beltP.x + 0.006, yy], 'rgba(251,246,230,0.5)', LW * 0.4);
+              }
+              text(c, '1 : ' + (n >= 1 ? n.toFixed(1) : n.toFixed(2)), x1 + 0.1, 0.81, 0.024, INK);
+            }
+            text(c, 'spring 0.1 N m', x0 + 0.03, 0.965, 0.02, 'rgba(42,32,25,0.75)');
+            text(c, 'cart 0.047 N m', x0 - 0.14, 0.72, 0.02, 'rgba(42,32,25,0.75)');
+            // the pawl: a magnet lifts it off the barrel when the strip's contact closes
             const up = contact >= 0;
-            box(c, AX - 0.022, GY + 0.105, 0.044, 0.03, up ? COL.mustard : '#59636b', 0.005, LW * 0.6);
-            line(c, [AX, GY + 0.105, AX, GY + rA - 0.006 + (up ? 0.022 : 0)], INK, LW * 1.4);
+            box(c, x0 - 0.062, 0.905, 0.044, 0.03, up ? COL.mustard : '#59636b', 0.005, LW * 0.6);
+            line(c, [x0 - 0.04, 0.905, x0 - 0.04, 0.88 + (up ? 0.022 : 0)], INK, LW * 1.4);
           }
-          text(c, '10 cm / turn', BX + 0.105, GY + 0.03, 0.02, 'rgba(42,32,25,0.75)', 'left');
+          text(c, '10 cm / turn', 5.69 + GAP + G2 + T, 0.62, 0.02, 'rgba(42,32,25,0.75)');
         }
         c.save();
         c.setLineDash([0.008, 0.012]);
@@ -743,10 +811,12 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         for (const w of [...wDelay, ...wReed]) w.phase += w.cur() * 0.004;
         for (const w of wDelay.slice(0, 3)) drawWire(c, w, 1);
         // the contact under the strip's tip: two brass leaves, a red cap on the upper one that the tip presses down
-        box(c, 6.235 + O2, 1.366, 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
-        box(c, 6.235 + O2, (live ? 1.376 : 1.398), 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
-        box(c, 6.243 + O2, (live ? 1.384 : 1.406), 0.02, 0.012, COL.red, 0.004, LW * 0.5);
-        if (live) disc(c, 6.262 + O2, 1.378, 0.02, 'rgba(255,226,122,0.45)', 0);
+        if (ctP) {
+          box(c, 6.235 + O2, yc - 0.02, 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
+          box(c, 6.235 + O2, yc + (live ? -0.01 : 0.012), 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
+          box(c, 6.243 + O2, yc + (live ? -0.002 : 0.02), 0.02, 0.012, COL.red, 0.004, LW * 0.5);
+          if (live) disc(c, 6.262 + O2, yc - 0.008, 0.02, 'rgba(255,226,122,0.45)', 0);
+        }
         {
           // the trimmer: a track of carbon, the wiper on it; the current goes through the part left of the wiper
           const x0 = 6.4 + GAP + G2 + T;
@@ -859,9 +929,8 @@ export function buildMachine(S: Sim, parts: Part[]): void {
         const kick = knocked ? 0.03 : 0;
         line(c, [pdx + kick, pdy + 0.04, pdx + kick, pdy - 0.04], INK, LW * 2.4);
         line(c, [pdx + kick, pdy + 0.04, pdx + kick, pdy - 0.04], COL.red, LW * 1.2);
-        line(c, [pdx + kick, pdy, RX + 0.36, pdy, RX + 0.36, 1.72, 5.49 + GAP + T, 1.72, 5.49 + GAP + T, 1.41, 5.435 + GAP + T, 1.41], '#5a4630', LW * 0.7);
-        disc(c, RX + 0.36, 1.72, 0.012, COL.brass, LW * 0.5);
-        disc(c, 5.49 + GAP + T, 1.72, 0.012, COL.brass, LW * 0.5);
+        line(c, [pdx + kick, pdy, RX + 0.36, pdy, RX + 0.36, hamY - 0.04, 5.3 + GAP + T - 0.135, hamY - 0.04], '#5a4630', LW * 0.7);
+        disc(c, RX + 0.36, pdy, 0.01, COL.brass, LW * 0.5);
         if (swing > 0.02 && bob) {
           // chalk: the widest swing so far
           c.beginPath();
@@ -1068,9 +1137,12 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           const pk = S.probes['uPeak'] ?? 0;
           if (pk > 0.004) line(c, [x2 - w - 0.03, Y0 + pk, x2 - w - 0.002, Y0 + pk], COL.red, LW * 0.8);
           const on = burn >= 0;
-          const ry = Y0 + PRESS.REED;
-          box(c, x2 + w + 0.008, ry - PRESS.BAND, 0.045, 2 * PRESS.BAND, on ? COL.mustard : '#cfd6da', 0.004, LW * 0.6);
-          line(c, [x2 + w + 0.014, ry, x2 + w + 0.046, ry + (on ? 0 : 0.007)], INK, LW * 0.5);
+          const ry = Y0 + reedH;
+          if (reedP) {
+            box(c, x2 + w + 0.008, ry - PRESS.BAND, 0.045, 2 * PRESS.BAND, on ? COL.mustard : '#cfd6da', 0.004, LW * 0.6);
+            line(c, [x2 + w + 0.014, ry, x2 + w + 0.046, ry + (on ? 0 : 0.007)], INK, LW * 0.5);
+            line(c, [x2 + w - 0.002, ry, x2 + w + 0.008, ry], INK, LW * 0.6); // its pointer on the glass
+          }
           const cu = '#b5653a';
           for (const wr of wReed) drawWire(c, wr, 1);
           line(c, [UX + 0.6, 1.185, UX + 0.6, 1.215], INK, LW * 1.4); // a cell in the wire
@@ -1113,6 +1185,8 @@ export function buildMachine(S: Sim, parts: Part[]): void {
           line(c, lo, brassUp ? '#8d979e' : COL.mustard, LW * 1.6);
         }
         if (strip) disc(c, tipX, tipY, 0.008, COL.brass, LW * 0.5);
+        text(c, 'brass', SX + 0.06, SY + 0.024, 0.018, 'rgba(42,32,25,0.75)');
+        text(c, 'steel', SX + 0.06, SY - 0.024, 0.018, 'rgba(42,32,25,0.75)');
       }
     },
     front: (c) => {

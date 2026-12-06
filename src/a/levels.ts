@@ -132,6 +132,28 @@ export function drawPart(c: Ctx, type: PartType, len = 0.55, glow = 0): void {
     line(c, [0, 0.012, 0, 0.03], '#59636b', LW * 1.2);
     line(c, [-Math.min(hw, 0.016), 0.03, Math.min(hw, 0.016), 0.03], '#59636b', LW * 1.4);
     text(c, len + ' cm²', 0, -0.05, 0.02, INK);
+  } else if (type === 'sand') {
+    // the surface of the sand in a bucket
+    line(c, [-0.045, 0, 0.045, 0], '#8a6a3a', LW * 1.2);
+  } else if (type === 'level') {
+    // the surface of the water in a tank
+    line(c, [-0.04, 0, 0.04, 0], 'rgba(40,110,160,0.9)', LW * 1.2);
+  } else if (type === 'reed') {
+    // a reed switch in its glass: two leaves that a magnet brings together
+    box(c, -0.022, -0.012, 0.045, 0.024, '#cfd6da', 0.004, LW * 0.6);
+    line(c, [-0.016, 0, 0.016, 0.007], INK, LW * 0.5);
+  } else if (type === 'hammer') {
+    // the drop hammer; `len` is its mass in kg
+    box(c, -0.085, -0.03, 0.17, 0.06, COL.red, 0.008);
+    text(c, len + ' kg', 0, -0.001, 0.03, '#fbe9d8');
+  } else if (type === 'contact') {
+    // a spring contact: two brass leaves, a red cap on the one that is pressed
+    box(c, -0.027, -0.02, 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
+    box(c, -0.027, 0.012, 0.055, 0.008, COL.brass, 0.002, LW * 0.5);
+    box(c, -0.019, 0.02, 0.02, 0.012, COL.red, 0.004, LW * 0.5);
+  } else if (type === 'belt') {
+    // a flat belt, seen edge on
+    box(c, -0.008, -0.06, 0.016, 0.12, '#5a4630', 0.004, LW * 0.6);
   } else if (type === 'wiper') {
     // the sliding contact of a wound resistor: a brass shoe under a knob
     box(c, -0.012, -0.012, 0.024, 0.03, COL.brass, 0.004, LW * 0.7);

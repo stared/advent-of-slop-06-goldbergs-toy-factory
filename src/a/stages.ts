@@ -333,11 +333,18 @@ export const PULLEY = {
   PAN: 0.3, // kg
   BALL: 0.88, // kg
   T_MAX: 16, // N, what the thread stands
+  BUCKET: 0.3, // kg, the empty bucket: as much as the pan
+  SAND: 3.4, // kg of sand fill it to the brim
+  RAIL: 0.085, // m from the bucket's bottom to its brim: it is wide and low, so that it clears the ramp at the end of its way down
+  SAND_OK: 1.2, // kg in the known solution
   /** tension of the thread while both sides move freely */
   tension: (m: number, M: number): number => (2 * m * M * G) / (m + M),
   /** upward acceleration of the lighter side */
   accel: (m: number, M: number): number => ((M - m) * G) / (m + M),
 };
+function pulRail(ox: number): Slot {
+  return { id: 'pul', x: ox + 0.81, y: 1.59, a: 0, accepts: ['sand'], rail: [0, PULLEY.RAIL], step: 0.0025 };
+}
 addMid({
   name: 'PULLEY',
   w: 1.36,
@@ -345,9 +352,16 @@ addMid({
   signY: 0.38,
   gate: (h, ox) => h.x > ox + 0.03 && h.y > 0.5 && h.y < 0.8 && h.x < ox + 0.5,
   spawn: [0.1, 0.68],
-  parts: () => [mkPart('pul-d', 'weight', 0, 0, 0.5), mkPart('pul-a', 'weight', 0, 0, 1), mkPart('pul-b', 'weight', 0, 0, 1.5), mkPart('pul-c', 'weight', 0, 0, 4)],
-  solve: () => [['pul-b', 'pul']],
-  slots: (ox) => [{ id: 'pul', x: ox + 0.81, y: 1.62, a: 0, accepts: ['weight'] }],
+  // one bucket hangs on the thread; how much sand is in it is set by dragging the sand's surface
+  parts: (ox = 0) => {
+    const p = mkPart('pul-s', 'sand', 0, 0);
+    p.slot = 'pul';
+    p.x = ox + 0.81;
+    p.y = 1.59 + (0.4 / PULLEY.SAND) * PULLEY.RAIL;
+    return [p];
+  },
+  solve: () => [['pul-s', 'pul', (PULLEY.SAND_OK / PULLEY.SAND) * PULLEY.RAIL]],
+  slots: (ox) => [pulRail(ox)],
   build: (S: Sim, parts: Part[], ox: number, _hero: Body, here: boolean) => {
     const felt = (x1: number, y1: number, x2: number, y2: number, col = COL.wood): void => {
       S.plank(ox + x1, y1, ox + x2, y2, 0.012, col).e = 0;
@@ -403,8 +417,10 @@ addMid({
     shaft.mu = 0.02;
     S.plank(ox + 1.24, 1.423, ox + 1.36, 1.402); // (it ends 18 cm above the usual landing: the ball goes into the lock from above)
     // every edge from the pan to the landing is lower than the one before: nowhere to come to rest
-    const weight = parts.find((p) => p.slot === 'pul');
-    const M = weight ? weight.len : 0;
+    const sandP = parts.find((p) => p.slot === 'pul');
+    const sand = sandP ? Math.round((railT(pulRail(ox), sandP) / PULLEY.RAIL) * PULLEY.SAND * 100) / 100 : 0;
+    const M = PULLEY.BUCKET + sand;
+    S.probes['sand'] = sand;
     const pan = S.slider(PX, 0, 0, 1, 0.4, PULLEY.PAN + M); // the counterweight moves with the pan: its inertia is the pan's too
     pan.add(-0.085, 0.012, 0.085, -0.012, 0.012);
     pan.add(-0.089, 0.012, -0.089, 0.062, 0.008);
@@ -430,7 +446,7 @@ addMid({
       armed = S.t;
     });
     S.scribbles.push(['T = 2 m M g / (m + M)', ox + 0.36, 1.36, 0.03]);
-    const cwY = (): number => 1.62 - (pan.s - 0.4) - cwFall;
+    const cwY = (): number => 1.59 - (pan.s - 0.4) - cwFall; // the bucket's bottom
     S.ents.push({
       update: (dt) => {
         if (armed >= 0 && !released) {
@@ -466,7 +482,7 @@ addMid({
         }
         if (snapped) {
           tension = 0;
-          if (cwY() > 0.6) {
+          if (cwY() > 0.53) {
             cwV += G * dt;
             cwFall += cwV * dt;
             S.keepAlive();
@@ -485,30 +501,62 @@ addMid({
         const y = cwY();
         if (!snapped) line(c, [PX + 0.04, pan.s + 0.02, PX + 0.04, 1.73], '#8a6a3a', LW * 0.6);
         if (!snapped) line(c, [PX, 1.77, wx, 1.77], '#8a6a3a', LW * 0.6);
-        if (!snapped || cwFall < 0.01) line(c, [wx - 0.04, 1.73, wx - 0.04, y + 0.06], '#8a6a3a', LW * 0.6);
+        if (!snapped || cwFall < 0.01) line(c, [wx - 0.04, 1.73, wx - 0.04, y + 0.115], '#8a6a3a', LW * 0.6);
         else {
           line(c, [PX + 0.04, pan.s + 0.02, PX + 0.04, pan.s + 0.3, PX + 0.06, pan.s + 0.34], '#8a6a3a', LW * 0.6);
-          line(c, [wx - 0.04, y + 0.06, wx - 0.04, y + 0.14, wx - 0.02, y + 0.17], '#8a6a3a', LW * 0.6);
+          line(c, [wx - 0.04, y + 0.115, wx - 0.04, y + 0.2, wx - 0.02, y + 0.23], '#8a6a3a', LW * 0.6);
         }
-        dial(c, ox + 0.6, 1.52, 0.085, tension, 0, 24, 'N', { ticks: [0, 8, 16, 24], red: PULLEY.T_MAX, peak });
+        dial(c, ox + 0.53, 1.5, 0.085, tension, 0, 24, 'N', { ticks: [0, 8, 16, 24], red: PULLEY.T_MAX, peak });
         // a tag on the thread: what it stands
-        box(c, wx + 0.0, 1.69, 0.05, 0.03, COL.paper, 0.003, LW * 0.4);
-        text(c, '16 N', wx + 0.025, 1.705, 0.02, INK);
+        box(c, wx + 0.05, 1.69, 0.05, 0.03, COL.paper, 0.003, LW * 0.4);
+        text(c, '16 N', wx + 0.075, 1.705, 0.02, INK);
+        line(c, [wx + 0.04, 1.72, wx + 0.05, 1.705], INK, LW * 0.4);
         // the weight on its hook, a cushion where it lands
-        box(c, wx - 0.12, 0.5, 0.16, 0.03, '#b5524a', 0.012, LW * 0.6);
         c.save();
         c.translate(wx - 0.04, y);
-        if (weight) drawPart(c, 'weight', weight.len);
-        else {
+        {
+          // the bucket: a bail to the thread, sand up to where it was set, 1 kg marks beside it
+          const hs = (sand / PULLEY.SAND) * PULLEY.RAIL;
+          const H = PULLEY.RAIL + 0.008;
+          const hw = (yy: number): number => 0.08 + (0.015 * yy) / H; // half its width at a height
+          line(c, [-0.095, H, 0, H + 0.022, 0.095, H], INK, LW * 0.8);
           c.beginPath();
-          c.arc(0, 0.045, 0.012, 0, Math.PI, true);
+          c.moveTo(-0.095, H);
+          c.lineTo(-0.08, 0);
+          c.lineTo(0.08, 0);
+          c.lineTo(0.095, H);
+          c.closePath();
+          c.fillStyle = '#d7dde0';
+          c.fill();
+          if (hs > 0.001) {
+            c.beginPath();
+            c.moveTo(-0.08, 0);
+            c.lineTo(0.08, 0);
+            c.lineTo(hw(hs), hs);
+            c.lineTo(-hw(hs), hs);
+            c.closePath();
+            c.fillStyle = '#d9b877';
+            c.fill();
+          }
+          line(c, [-hw(hs), hs, hw(hs), hs], '#8a6a3a', LW * 1.1);
+          c.beginPath();
+          c.moveTo(-0.095, H);
+          c.lineTo(-0.08, 0);
+          c.lineTo(0.08, 0);
+          c.lineTo(0.095, H);
           c.strokeStyle = INK;
-          c.lineWidth = LW * 0.8;
+          c.lineWidth = LW * 0.9;
           c.stroke();
+          for (let k = 1; k <= 3; k++) {
+            const yk = (k / PULLEY.SAND) * PULLEY.RAIL;
+            line(c, [-hw(yk), yk, -hw(yk) + 0.018, yk], 'rgba(42,32,25,0.7)', LW * 0.5);
+            text(c, k + (k === 3 ? ' kg' : ''), -hw(yk) - 0.025 - (k === 3 ? 0.012 : 0), yk, 0.02, 'rgba(42,32,25,0.8)');
+          }
+          text(c, '0.3 kg', 0.15, 0.05, 0.02, 'rgba(42,32,25,0.6)');
         }
         c.restore();
         // latch of the weight
-        box(c, wx - 0.04 + (released ? 0.075 : 0.05), 1.59, 0.05, 0.018, COL.brass, 0.004, LW * 0.6);
+        box(c, wx - 0.04 + (released ? 0.11 : 0.085), 1.6, 0.05, 0.018, COL.brass, 0.004, LW * 0.6);
         text(c, '0.3 kg', PX - 0.16, pan.s - 0.03, 0.022, 'rgba(42,32,25,0.6)');
       },
       front: (c) => {
@@ -524,19 +572,25 @@ addMid({
   },
 });
 
-// ---------------- buoyancy: Archimedes. A lock: water runs in, and a block that floats carries the ball up ----------------
+// ---------------- buoyancy: Archimedes. A cork block floats in a tank and is the bridge across it; how high it lies is set by the water ----------------
 export const LOCK = {
   FW: 0.2, // m, the block is 20 cm wide,
   FH: 0.2, // 20 cm high
   D: 0.1, // and 10 cm deep (into the wall), like the tank
   TW: 0.253, // m, inner width of the tank
   RHO: 1000,
-  CD: 0.7,
-  BORE: 0.04, // m, the pipe from the reservoir
-  V_RES: 9.2e-3, // m³ in the reservoir
+  CORK: 240, // kg/m³
+  L0: 1.0, // m, the lowest the water can be set
+  L1: 1.32, // the highest
+  L_OK: 1.2175, // the known good level
   /** how deep a block of mass m sinks, m */
   draft: (m: number): number => m / (1000 * 0.2 * 0.1),
+  /** m the deck goes down when a load of M kg comes aboard: the block sinks M / (ρ A), and the water it pushes aside rises around it */
+  dip: (M: number): number => M / (1000 * 0.2 * 0.1) - M / (1000 * 0.253 * 0.1),
 };
+function lockRail(ox: number): Slot {
+  return { id: 'buo', x: ox + 0.105, y: LOCK.L0, a: 0, accepts: ['level'], rail: [0, LOCK.L1 - LOCK.L0], step: 0.0025 };
+}
 addMid({
   name: 'BUOYANCY',
   w: 0.95,
@@ -545,126 +599,94 @@ addMid({
   signY: 0.5,
   gate: (h, ox) => h.x > ox + 0.04 && h.y > 1.3 && h.x < ox + 0.3,
   spawn: [0.07, 1.44],
-  parts: () => [mkPart('buo-a', 'float', 0, 0, 800), mkPart('buo-c', 'float', 0, 0, 7870), mkPart('buo-b', 'float', 0, 0, 240)],
-  solve: () => [['buo-b', 'buo']],
-  slots: (ox) => [{ id: 'buo', x: ox + 0.3, y: 0.95, a: 0, accepts: ['float'] }],
-  build: (S: Sim, parts: Part[], ox: number, _hero: Body, here: boolean) => {
+  // nothing to choose: the water's level is set by dragging its mark on the glass
+  parts: (ox = 0) => {
+    const p = mkPart('buo-l', 'level', 0, 0);
+    p.slot = 'buo';
+    p.x = ox + 0.105;
+    p.y = 1.12;
+    return [p];
+  },
+  solve: () => [['buo-l', 'buo', LOCK.L_OK - LOCK.L0]],
+  slots: (ox) => [lockRail(ox)],
+  build: (S: Sim, parts: Part[], ox: number, _hero: Body, _here: boolean) => {
     const BASE = FLOOR + 0.02; // bottom of the tank
     const glass = (x: number, top: number): void => {
       const w = S.plank(ox + x, FLOOR, ox + x, top, 0.012, '#cfe6ee');
       w.e = 0;
       w.mu = 0.02;
     };
+    // the near bank is 5 cm higher than the far one
     S.plank(ox, 1.395, ox + 0.13, 1.385);
     glass(0.15, 1.36);
-    glass(0.427, 1.385);
-    S.plank(ox + 0.447, 1.383, ox + 0.95, 1.352);
-    const block = parts.find((p) => p.slot === 'buo');
-    const rho = block ? block.len : 0;
-    const mF = rho * LOCK.FW * LOCK.FH * LOCK.D;
+    glass(0.427, 1.325);
+    S.plank(ox + 0.447, 1.323, ox + 0.95, 1.345);
+    const mark = parts.find((p) => p.slot === 'buo');
+    const L = mark ? mark.y : LOCK.L0;
+    const mF = LOCK.CORK * LOCK.FW * LOCK.FH * LOCK.D;
     const AF = LOCK.FW * LOCK.D; // m², the block's waterplane
     const AT = LOCK.TW * LOCK.D;
-    // water in the tank at the start: enough for a cork block to hold its deck at 1.12 m
-    let vW = AT * (1.12 - LOCK.FH + LOCK.draft(240 * LOCK.FW * LOCK.FH * LOCK.D) - BASE) - 240 * LOCK.FW * LOCK.FH * LOCK.D * 1e-3;
-    let vR = LOCK.V_RES;
-    const RES = { x: ox + 0.55, y: 1.47, w: 0.32 }; // the reservoir, 10 cm deep too
+    // so much water that it stands at L with the block afloat in it
+    const vW = L - BASE >= LOCK.draft(mF) ? AT * (L - BASE) - mF / LOCK.RHO : (AT - AF) * (L - BASE);
     /** water level for a block whose bottom is at yb */
     const levelFor = (yb: number): number => {
       const free = BASE + vW / AT;
-      if (!block || free <= yb) return free;
+      if (free <= yb) return free;
       const part = (BASE * AT + vW - AF * yb) / (AT - AF);
       if (part <= yb + LOCK.FH) return part;
       return BASE + (vW + AF * LOCK.FH) / AT;
     };
-    // the block starts where it floats (or on the bottom)
-    let yb0 = BASE;
-    if (block && rho < 1000) {
-      const L = BASE + (vW + mF / LOCK.RHO) / AT;
-      yb0 = L - LOCK.draft(mF);
-    }
-    const fl = S.slider(ox + 0.3, 0, 0, 1, yb0, Math.max(0.01, mF));
-    if (block) {
-      fl.add(-0.1, LOCK.FH - 0.012, 0.1, LOCK.FH - 0.024, 0.012);
-      fl.layer = 2;
-      fl.mask = 3;
-    } else fl.frozen = true;
+    const fl = S.slider(ox + 0.3, 0, 0, 1, Math.max(BASE, L - LOCK.draft(mF)), mF);
+    fl.add(-0.1, LOCK.FH - 0.012, 0.1, LOCK.FH - 0.024, 0.012);
+    fl.layer = 2;
+    fl.mask = 3;
     fl.e = 0;
     fl.mu = 0.8;
     fl.smin = BASE;
     fl.tag = 'float';
     let level = levelFor(fl.s);
-    let armed = -1;
-    let open = !here;
-    if (!here) {
-      vW += vR;
-      vR = 0;
-    }
-    S.button(ox + 0.407, 1.135, Math.PI, () => {
-      armed = S.t;
-    });
-    S.button(ox + 0.407, BASE + LOCK.FH + 0.04, Math.PI, () => {
-      if (armed < 0) armed = S.t; // the ball went down with a block that does not float
-    });
+    let low = fl.s + LOCK.FH; // the lowest the deck has been
+    S.probes['level0'] = L;
+    S.probes['deck0'] = fl.s + LOCK.FH;
     S.scribbles.push(['ρ g V = (m + M) g', ox + 0.72, 1.2, 0.028, ox + 0.42, 1.1]);
     S.ents.push({
-      update: (dt) => {
-        if (armed >= 0 && !open && S.t - armed > 0.4) {
-          open = true;
-          S.probes['valve'] = S.t;
-          S.probes['draftBall'] = Math.max(0, Math.min(LOCK.FH, level - fl.s)); // how deep the block lies with the ball aboard
-          if (!S.quiet) fx.click(0.6, 600, 0.05);
-        }
-        if (armed >= 0 && !open) S.keepAlive();
+      update: () => {
         level = levelFor(fl.s);
-        if (open && vR > 0) {
-          // Torricelli: the reservoir empties through the pipe into the bottom of the tank
-          const head = RES.y + vR / (RES.w * LOCK.D) - level;
-          const q = LOCK.CD * Math.PI * (LOCK.BORE / 2) ** 2 * Math.sqrt(2 * G * Math.max(0, head));
-          const dv = Math.min(vR, q * dt);
-          vR -= dv;
-          vW += dv;
-          S.keepAlive();
-          if (!S.quiet && Math.random() < 0.2) fx.spawn('smoke', ox + 0.4, BASE + 0.05, 1, 0.2, '#bfe3ee', 0.01, 0.5, 0.4);
-        }
-        if (level > 1.35) {
-          // over the brim
-          vW -= (level - 1.35) * AT;
-          level = 1.35;
-        }
-        if (block) {
-          const sub = Math.max(0, Math.min(LOCK.FH, level - fl.s));
-          fl.force += LOCK.RHO * G * AF * sub - 25 * fl.sv; // Archimedes, and the water's drag
-          S.probes['draft'] = sub;
-          S.probes['deck'] = fl.s + LOCK.FH;
-          if (Math.abs(fl.sv) > 0.03 && fl.s > fl.smin + 0.003) S.keepAlive();
-        }
+        const sub = Math.max(0, Math.min(LOCK.FH, level - fl.s));
+        fl.force += LOCK.RHO * G * AF * sub - 25 * fl.sv; // Archimedes, and the water's drag
+        S.probes['draft'] = sub;
+        S.probes['deck'] = fl.s + LOCK.FH;
+        low = Math.min(low, fl.s + LOCK.FH);
+        S.probes['deckLow'] = low;
+        if (Math.abs(fl.sv) > 0.03 && fl.s > fl.smin + 0.003) S.keepAlive();
         S.probes['level'] = level;
       },
       draw: (c) => {
-        // reservoir and pipe
-        box(c, RES.x - 0.012, RES.y - 0.012, RES.w + 0.024, 0.31, 'rgba(207,230,238,0.5)', 0.008, LW * 0.8);
-        const hr = vR / (RES.w * LOCK.D);
-        if (hr > 0.002) {
-          c.fillStyle = 'rgba(70,150,200,0.55)';
-          c.fillRect(RES.x, RES.y, RES.w, hr);
+        // cm marks on the glass
+        for (let k = 0; k <= 34; k++) {
+          const y = LOCK.L0 + k * 0.01;
+          line(c, [ox + 0.138 - (k % 5 ? 0.008 : 0.016), y, ox + 0.138, y], 'rgba(42,32,25,0.5)', LW * 0.4);
         }
-        line(c, [RES.x + 0.05, RES.y - 0.012, RES.x + 0.05, 0.4, ox + 0.439, 0.4], INK, LW * 3.4);
-        line(c, [RES.x + 0.05, RES.y - 0.012, RES.x + 0.05, 0.4, ox + 0.439, 0.4], open && vR > 0 ? '#6fb1d6' : '#b9c8cf', LW * 2.2);
-        // valve
-        disc(c, RES.x + 0.05, 1.0, 0.026, COL.brass, LW * 0.7);
+        // the mark that is dragged: a brass pointer at the water's level
+        if (mark) {
+          c.beginPath();
+          c.moveTo(ox + 0.136, L);
+          c.lineTo(ox + 0.1, L + 0.016);
+          c.lineTo(ox + 0.1, L - 0.016);
+          c.closePath();
+          c.fillStyle = '#6fb1d6';
+          c.fill();
+          c.strokeStyle = INK;
+          c.lineWidth = LW * 0.6;
+          c.stroke();
+        }
         c.save();
-        c.translate(RES.x + 0.05, 1.0);
-        c.rotate(open ? Math.PI / 2 : 0);
-        line(c, [-0.04, 0, 0.04, 0], COL.red, LW * 1.8);
+        c.translate(ox + 0.3, fl.s);
+        drawFloat(c, LOCK.CORK, LOCK.FW, LOCK.FH);
+        text(c, '0.96 kg', 0, 0.1, 0.022, 'rgba(42,32,25,0.7)');
         c.restore();
-        // level marks on the glass: 10 cm apart
-        for (let y = 0.4; y < 1.36; y += 0.1) line(c, [ox + 0.128, y, ox + 0.15, y], 'rgba(42,32,25,0.5)', LW * 0.4);
-        if (block) {
-          c.save();
-          c.translate(ox + 0.3, fl.s);
-          drawFloat(c, rho, LOCK.FW, LOCK.FH);
-          c.restore();
-        }
+        // a drag mark: how deep the deck went under the ball
+        if (low < fl.s + LOCK.FH - 0.003 || S.t > 0) line(c, [ox + 0.405, low, ox + 0.425, low], COL.red, LW * 0.8);
       },
       front: (c) => {
         // water
