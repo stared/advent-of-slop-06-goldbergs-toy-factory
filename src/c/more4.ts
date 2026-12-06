@@ -2,7 +2,7 @@
 import { COMIC, IMPACT, MONO, R, T, bubble, circ, em, floatText, guy, noise, seq, sfx, tone, txt } from './engine';
 import { G, add, nudge } from './memes';
 import { S } from './line';
-import { frame, plat, sign, wob, ease } from './kit';
+import { frame, plat, sign, wob, ease, person } from './kit';
 
 // --- basement wall ---
 add({
@@ -94,9 +94,10 @@ add({
 add({
   id: 'butterfly', icon: '🦋', x: 1760, y: 226, w: 110, h: 66,
   draw(c, _m, a) {
-    guy(c, 1790, 292, { s: 1.25, shirt: '#e63946', hair: '#3a2a1e', ra: 2.5 });
-    em(c, '🦋', 1836 + wob(2, 6), 244 + wob(3.1, 5), 15);
-    em(c, '👓', 1790, 248, 8);
+    // glasses, an open palm held out towards a yellow butterfly, and a sincere wrong question
+    person(c, 1788, 292, { s: 0.95, shirt: '#e9e4d4', hair: '#1b1b2f', head: 1, brow: 'up', mouth: 'open', ra: 1.95 });
+    c.strokeStyle = '#5a3d2b'; c.lineWidth = 0.9; c.strokeRect(1787.2, 239.6, 4.6, 4.6); c.strokeRect(1793.8, 239.6, 4.6, 4.6);
+    { const bx = 1838 + wob(2, 4); const by = 240 + wob(3.1, 4); const f = Math.sin(T.now * 14) > 0 ? 7 : 4; R(c, bx - f, by - 6, f, 7, '#ffe066'); R(c, bx, by - 6, f, 7, '#ffe066'); R(c, bx - f + 1, by + 1, f - 1, 4, '#ffd23f'); R(c, bx, by + 1, f - 1, 4, '#ffd23f'); R(c, bx - 0.7, by - 6, 1.4, 11, '#5a3d2b'); }
     if (a < 5) { txt(c, 'is this a toy?', 1810, 302, 6.5, '#fff', COMIC, 'center', '#000'); txt(c, 'MEME', 1840, 228, 6, '#ffd23f', IMPACT, 'center', '#000'); }
   },
   click() { seq([72, 79, 84], 0.12, 'sine', 0.2); },

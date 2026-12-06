@@ -2,7 +2,7 @@
 import { COMIC, IMPACT, MONO, R, T, bubble, circ, em, guy, noise, seq, sfx, tone, txt } from './engine';
 import { add, byId, nudge } from './memes';
 import { S, running } from './line';
-import { frame, plat, wob, ease } from './kit';
+import { frame, plat, wob, ease, person } from './kit';
 
 add({
   id: 'saxguy', icon: '🎷', x: 3340, y: 852, w: 90, h: 48,
@@ -81,11 +81,13 @@ add({
 add({
   id: 'tradeoffer', icon: '🤝', x: 3516, y: 930, w: 80, h: 84,
   draw(c, m, a) {
-    frame(c, 3520, 934, 72, 76, '#1b1b2f', '#e63946');
+    frame(c, 3520, 934, 72, 76, '#4a2c8a', '#e63946'); R(c, 3522, 962, 68, 1.5, '#c77dff');
     R(c, 3520, 934, 72, 10, '#e63946'); txt(c, '⚠ TRADE OFFER ⚠', 3556, 939.5, 5, '#fff', IMPACT);
     txt(c, 'i receive:', 3538, 950, 4.2, '#fff', MONO); txt(c, 'you receive:', 3574, 950, 4.2, '#fff', MONO);
     txt(c, '1 click', 3538, 958, 5, '#ffd23f', IMPACT); txt(c, m.n > 0 && a < 4 ? 'this text' : 'nothing', 3574, 958, 5, '#ffd23f', IMPACT);
-    guy(c, 3556, 1010, { s: 1.2, shirt: '#111', hair: '#111', la: 1.2, ra: 1.2 });
+    // a long-haired man in a suit, fingertips pressed together, making his pitch
+    person(c, 3556, 1010, { s: 0.74, hs: 1.25, shirt: '#3d5a80', hair: '#1b1210', long: true, brow: 'up', mouth: 'flat', la: -0.62, ra: -0.62 });
+    R(c, 3555, 982, 2, 8, '#8d99ae');
   },
   click() { seq([60, 60, 67], 0.12, 'sawtooth', 0.2); },
 });
