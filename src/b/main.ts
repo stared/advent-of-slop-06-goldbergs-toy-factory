@@ -140,6 +140,15 @@ let celebrated = false;
 let winAt = 0;
 let glitch = 0;
 let shake = 0;
+/** A short buzz on phones that can. Only after a touch, and not when the sound is off. */
+function buzz(pattern: number | number[]): void {
+  if (sfx.muted || !touched) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // not allowed here
+  }
+}
 /** The last picture before the surroundings changed, faded out over the new one. */
 const fadeCv = document.createElement('canvas');
 let fadeAt = -1e9;
@@ -1302,6 +1311,14 @@ function drawDoor(i: number, sx: number, sy: number, p: number, depth: number, p
   }
   drawGrid(0, r.x, r.y, r.q, depth + 1, i === liveDoor ? phase : tickF);
   ({ level, tlm, native, cmds, tickI, tickF, view, noFx, hover } = saved);
+  const hp = HALL_POS[i] as [number, number];
+  if (li < 0 && !busy && hover && hover.g === 0 && hover.x === hp[0] && hover.y === hp[1] && p >= 40) {
+    // the gift box under the pointer lights up
+    c.strokeStyle = '#fff6e2';
+    c.lineWidth = Math.max(2, p * 0.02) * (1 + 0.25 * Math.sin(now * 0.008));
+    rr(sx + p * 0.015, sy + p * 0.015, p * 0.97, p * 0.97, p * 0.07);
+    c.stroke();
+  }
   if (p >= 40 && p < 900) {
     // the number of the level on a tag, and a bow once it is solved
     const tx = sx + p * 0.09;
@@ -1519,6 +1536,7 @@ function fire(ev: Ev): void {
       if (ev.ghost) surpriseAt = now;
       if ((ev.toy?.e ?? 0) < 0) shake = 1;
       sfx.deliver(ev.toy?.e ?? 0);
+      buzz(12);
       burst(ev.g, ev.x, ev.y, '#f4c22e', 14);
       burst(ev.g, ev.x, ev.y, '#ffffff', 6, 1, 0.05);
       break;
@@ -1533,6 +1551,7 @@ function fire(ev: Ev): void {
     case 'jam':
       shake = Math.max(shake, 0.5);
       sfx.jam();
+      buzz(30);
       burst(ev.g, ev.x, ev.y, '#ff5a4a', 10, 2);
       break;
     case 'paint':
@@ -1571,6 +1590,7 @@ function celebrate(): void {
   if (!(best[li] as number | undefined) || used < (best[li] as number)) best[li] = used;
   save();
   sfx.win();
+  buzz([20, 40, 20, 40, 60]);
   for (let i = 0; i < 90; i++)
     confetti.push({
       x: W / 2 + (Math.random() - 0.5) * W * 0.5,
@@ -2159,7 +2179,10 @@ function frame(time: number): void {
       const stop = Math.min(T, tlm.paradoxAt + 2);
       if (ph < stop) ph += ((dt * 1000) / TICK_MS) * (fast ? 3 : 1);
       else {
-        if (paradoxHold === 0) sfx.paradox();
+        if (paradoxHold === 0) {
+          sfx.paradox();
+          buzz([60, 30, 60, 30, 120]);
+        }
         paradoxHold += dt;
         glitch = 1;
         if (paradoxHold > 1.1) {
@@ -2595,7 +2618,8 @@ function endPointer(ev: PointerEvent): void {
       }
     }
   }
-  if (d.mode === 'pan' && !d.moved && li >= 0 && view.g === 0 && !G(0).parent) {
+  const onCard = d.startX < 200 && d.startY < hudTop() + 150;
+  if (d.mode === 'pan' && !d.moved && !onCard && li >= 0 && view.g === 0 && !G(0).parent) {
     // a click on another gift box, seen past the edge of this room, goes there
     const hv = hallViewOf(view, li);
     const hx = Math.floor((d.startX - hv.x0) / hv.p);
