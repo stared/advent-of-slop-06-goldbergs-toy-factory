@@ -529,7 +529,7 @@ export function buildMachine(S: Sim, parts: Part[]): void {
             disc(c, BX, GY, 0.016, '#aab3b8', LW * 0.6);
           }
           text(c, '1 turn / s', AX - 0.02, GY + 0.115, 0.02, 'rgba(42,32,25,0.75)');
-          text(c, '10 cm / turn', BX + 0.06, GY - 0.115, 0.02, 'rgba(42,32,25,0.75)');
+          text(c, '10 cm / turn', BX + 0.105, GY + 0.03, 0.02, 'rgba(42,32,25,0.75)', 'left');
         }
         c.save();
         c.setLineDash([0.008, 0.012]);

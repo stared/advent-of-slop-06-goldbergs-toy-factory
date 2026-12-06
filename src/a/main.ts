@@ -85,7 +85,9 @@ function layoutTray(dt: number): void {
     return (!p.slot || drag?.part === p) && st <= unlocked && (st === view || ((st === unlocked || st > lastGate()) && onScreen(st))); // past the lever the stages stand close: all that are in sight show their spare parts
   });
   const width = (p: Part): number => (isRamp(p) ? p.len : (TRAY_W[p.type] ?? 0.2)) + 0.03;
-  let x = camX + 1.16 - shown.reduce((a, p) => a + width(p), 0) / 2;
+  const total = shown.reduce((a, p) => a + width(p), 0);
+  const squeeze = Math.min(1, 1.38 / Math.max(0.01, total)); // many spare parts stand closer together
+  let x = camX + 1.16 - (total * squeeze) / 2;
   for (const p of parts()) {
     if (!shown.includes(p)) {
       p.hx = -9;
@@ -96,8 +98,8 @@ function layoutTray(dt: number): void {
       }
       continue;
     }
-    p.hx = x + width(p) / 2;
-    x += width(p);
+    p.hx = x + (width(p) * squeeze) / 2;
+    x += width(p) * squeeze;
     p.hy = 0.15;
     if (stageOfPart(p) > arrived && mode === 'build' && intro <= 0 && !dropT.has(p)) dropT.set(p, 0);
     const t = dropT.get(p);
