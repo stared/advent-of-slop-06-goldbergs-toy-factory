@@ -47,6 +47,15 @@ onFound.push((m: Meme) => {
 const chip = () => ({ x: 12, y: view.h - 46, w: 96, h: 34 });
 const spk = () => ({ x: 132, y: view.h - 29, r: 16 });
 const inSpk = (x: number, y: number) => { const s = spk(); return Math.hypot(x - s.x, y - s.y) <= s.r + 4; };
+// start over: the first click arms it for three seconds, the second one forgets every find
+const rst = () => ({ x: 170, y: view.h - 29, r: 16 });
+const inRst = (x: number, y: number) => { const s = rst(); return Math.hypot(x - s.x, y - s.y) <= s.r + 4; };
+let rstArmed = -9;
+function startOver() {
+  resetFound(); S.orders = 0;
+  try { localStorage.removeItem('aos06c-orders'); } catch { /* private mode */ }
+  sfx.sad(); chipPulse = T.now; rstArmed = -9;
+}
 function drawHud() {
   const c = ctx;
   const b = chip();
@@ -64,6 +73,12 @@ function drawHud() {
   c.fillStyle = 'rgba(10,8,24,0.82)'; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill();
   c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1.5; c.stroke();
   em(c, isMuted() ? '🔇' : '🔊', s.x, s.y + 1, 15);
+  const r = rst();
+  const armed = T.now - rstArmed < 3;
+  c.fillStyle = armed ? '#c8102e' : 'rgba(10,8,24,0.82)'; c.beginPath(); c.arc(r.x, r.y, r.r, 0, 7); c.fill();
+  c.strokeStyle = armed ? '#fff' : 'rgba(255,255,255,0.25)'; c.lineWidth = 1.5; c.stroke();
+  if (armed) txt(c, '0?', r.x, r.y + 1, 15, '#fff', IMPACT);
+  else em(c, '↺', r.x, r.y + 1, 17);
   for (let i = flying.length - 1; i >= 0; i--) {
     const f = flying[i] as (typeof flying)[number];
     const k = (T.now - f.t0) / 0.9;
@@ -94,7 +109,7 @@ cv.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) {
     moved = 0; downAt = performance.now();
-    if (inChip(e.clientX, e.clientY)) resetTimer = window.setTimeout(() => { if (ptrs.size === 1 && moved <= 6) { resetFound(); S.orders = 0; try { localStorage.removeItem('aos06c-orders'); } catch { /* private mode */ } sfx.sad(); chipPulse = T.now; downAt = 0; } }, 1500);
+    if (inChip(e.clientX, e.clientY)) resetTimer = window.setTimeout(() => { if (ptrs.size === 1 && moved <= 6) { startOver(); downAt = 0; } }, 1500);
   }
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y); moved = 99; }
   cam.vx = cam.vy = 0;
@@ -103,7 +118,7 @@ cv.addEventListener('pointermove', (e) => {
   const p = ptrs.get(e.pointerId);
   if (!p) {
     const w = s2w(e.clientX, e.clientY);
-    cv.style.cursor = hit(w.x, w.y) || inChip(e.clientX, e.clientY) || inSpk(e.clientX, e.clientY) ? 'pointer' : 'grab';
+    cv.style.cursor = hit(w.x, w.y) || inChip(e.clientX, e.clientY) || inSpk(e.clientX, e.clientY) || inRst(e.clientX, e.clientY) ? 'pointer' : 'grab';
     return;
   }
   const dx = e.clientX - p.x;
@@ -134,6 +149,7 @@ function up(e: PointerEvent) {
   cv.style.cursor = 'grab';
   if (ptrs.size === 0 && moved <= 6 && performance.now() - downAt < 600) {
     if (inSpk(e.clientX, e.clientY)) { setMuted(!isMuted()); if (!isMuted()) sfx.ding(); return; }
+    if (inRst(e.clientX, e.clientY)) { if (T.now - rstArmed < 3) startOver(); else { rstArmed = T.now; sfx.ding(); } return; }
     if (inChip(e.clientX, e.clientY)) {
       const b = byId('board');
       if (b) flyTo(b.x + b.w / 2, b.y + b.h / 2 + 20, Math.min(2.2, view.w / 380));
