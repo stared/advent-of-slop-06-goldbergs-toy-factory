@@ -161,6 +161,12 @@ export function dial(c: Ctx, x: number, y: number, r: number, value: number, min
 }
 
 export function drawToy(c: Ctx, kind: string, r: number): void {
+  if (kind === 'weight') {
+    disc(c, 0, 0, r, COL.brass);
+    disc(c, 0, 0, r * 0.6, '#b58f2e', LW * 0.5);
+    disc(c, 0, 0, r * 0.16, INK, 0);
+    return;
+  }
   if (kind === 'bear') {
     disc(c, -r * 0.7, r * 0.7, r * 0.38, '#a8703f');
     disc(c, r * 0.7, r * 0.7, r * 0.38, '#a8703f');
@@ -334,8 +340,26 @@ export class Sim {
   private steps = 0;
   boxX = 2.9;
   scribbles: [string, number, number, number][] = []; // pencil notes on the wall: text, x, y, size
+  /** set when this is one stage of the long machine: its end hands over to the next stage instead of boxing a toy */
+  chain: { first: boolean; last: boolean } | null = null;
+  handoff = false;
+  handAt = 0;
+  /** where the cable from the stage before ends: at whatever moves first */
+  latch: [number, number] | null = null;
+  get relay(): boolean {
+    return !!this.chain && !this.chain.last;
+  }
   get stalled(): boolean {
-    return !this.won && this.t - this.lastActive > 1.3;
+    return !this.won && !this.handoff && this.t - this.lastActive > 1.3;
+  }
+  hand(): void {
+    if (this.handoff) return;
+    this.handoff = true;
+    this.handAt = this.t;
+    if (this.quiet) return;
+    fx.tone(520, 0.12, 'square', 0.07);
+    fx.tone(780, 0.25, 'triangle', 0.14, 0.08);
+    fx.spawn('spark', this.boxX, FLOOR + 0.05, 10, 0.7, COL.mustard, 0.007, 0.35);
   }
   /** something is still going on (a fuse burning, a motor turning) */
   keepAlive(): void {
@@ -423,6 +447,7 @@ export class Sim {
     b.e = 0.35;
     b.mu = 0.6;
     b.tag = 'ball' + this.world.bodies.length;
+    this.latch ??= [x + r + 0.014, y];
     b.draw = (c) => {
       c.save();
       c.translate(b.x, b.y);
@@ -508,6 +533,7 @@ export class Sim {
   /** the gift box on the floor; the level is won when the toy rests inside */
   giftBox(xc: number, color = COL.teal): void {
     this.boxX = xc;
+    const relay = this.relay;
     const w = 0.15;
     const h = 0.2;
     const wall = (x: number): void => {
@@ -526,15 +552,26 @@ export class Sim {
         if (!t) return;
         if (Math.abs(t.x - xc) < w && t.y < FLOOR + h && Math.hypot(t.vx, t.vy) < 0.6) inside += dt;
         else inside = 0;
-        if (inside > 0.25) this.win();
+        if (inside > 0.25) relay ? this.hand() : this.win();
         if (inside > 0 && inside <= dt && !this.quiet) fx.tone(1200, 0.12, 'sine', 0.12, 0, 1700);
         if (this.won) lid = Math.min(1, lid + dt * 2.2);
       },
       draw: (c) => {
+        if (relay) {
+          // a pressure pad in a crate: its cable runs on to the next stage
+          const lit = this.handoff ? COL.mustard : '#6d6257';
+          line(c, [xc, FLOOR - 0.015, VW + 0.04, FLOOR - 0.015], INK, LW * 1.6);
+          line(c, [xc, FLOOR - 0.015, VW + 0.04, FLOOR - 0.015], lit, LW * 0.8);
+          box(c, xc - w + 0.02, FLOOR - 0.012, 2 * w - 0.04, 0.03, this.handoff ? '#8f2c19' : COL.red, 0.01);
+          capsule(c, xc - w, FLOOR, xc - w, FLOOR + h, 0.01, COL.woodDark);
+          capsule(c, xc + w, FLOOR, xc + w, FLOOR + h, 0.01, COL.woodDark);
+          return;
+        }
         box(c, xc - w - 0.01, FLOOR, 2 * w + 0.02, h, color, 0.004);
         box(c, xc - w - 0.01, FLOOR, 2 * w + 0.02, h, 'rgba(0,0,0,0.3)', 0.004, 0);
       },
       front: (c) => {
+        if (relay) return;
         box(c, xc - w - 0.01, FLOOR, 2 * w + 0.02, h * 0.92, color, 0.004);
         box(c, xc - 0.025, FLOOR, 0.05, h * 0.92, COL.mustard, 0, LW * 0.6);
         if (lid > 0) {
@@ -562,6 +599,7 @@ export class Sim {
   }
 
   makeToy(x: number, y: number, kind: string, frozen: boolean): Body {
+    if (this.relay) kind = 'weight';
     const r = 0.055;
     const b = new Body('free');
     b.x = x;

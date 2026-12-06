@@ -13,8 +13,8 @@ add({
   id: 'monke', icon: '🐒', x: 14, y: 975, w: 110, h: 95,
   draw(c, _m, a) {
     R(c, 62, 1040, 14, 156, '#3d2a1c');
-    circ(c, 50, 1020, 40, '#1f4d3a'); circ(c, 92, 1010, 36, '#1f4d3a'); circ(c, 70, 990, 34, '#27604a');
-    circ(c, 62, 968, 16, '#e6eef8'); circ(c, 92, 984, 12, '#e6eef8');
+    R(c, 14, 992, 76, 56, '#1f4d3a'); R(c, 60, 980, 66, 60, '#1f4d3a'); R(c, 26, 1048, 84, 10, '#1f4d3a'); R(c, 38, 962, 64, 48, '#27604a'); R(c, 50, 954, 40, 10, '#27604a');
+    R(c, 46, 954, 34, 10, '#e6eef8'); R(c, 52, 964, 22, 6, '#e6eef8'); R(c, 82, 974, 22, 8, '#e6eef8'); R(c, 86, 982, 14, 5, '#e6eef8');
     em(c, '🐒', 86, 1048 + (a < 1 ? -Math.abs(Math.sin(a * 12)) * 8 : 0), 22, wob(2, 0.2));
   },
   click() { seq([60, 60, 67, 67, 60], 0.09, 'triangle', 0.3); floatText(70, 960, 'RETURN TO MONKE', { size: 11, col: '#ffd23f' }); },
@@ -54,7 +54,7 @@ add({
     if (ph < 0.62 && ph >= 0.33) circ(c, -20, -6, 4.5, '#fff');
     if (tip > 0 && (ph >= 0.62 || ph < 0.33)) { R(c, 12, -7.5, 12, 5.5, '#ffd23f'); R(c, 8, -4, 8, 2, '#ffd23f'); }
     c.restore();
-    if (ph >= 0.45 && ph < 0.62) { const k = (ph - 0.45) / 0.17; const cx = 452 + (304 - 452) * k; const cy = 918 + (1052 - 918) * k * k - Math.sin(k * 3.14) * 30; c.save(); c.translate(cx, cy); c.rotate(-k * 9); R(c, -8, -3, 16, 5.5, '#ffd23f'); R(c, -12, 0.5, 8, 2, '#ffd23f'); c.restore(); }
+    if (ph >= 0.45 && ph < 0.62) { const k = (ph - 0.45) / 0.17; const cx = 450 + (304 - 450) * k; const cy = 906 + (1052 - 918) * k * k - Math.sin(k * 3.14) * 30; c.save(); c.translate(cx, cy); c.rotate(-k * 9); R(c, -8, -3, 16, 5.5, '#ffd23f'); R(c, -12, 0.5, 8, 2, '#ffd23f'); c.restore(); }
     const ring = ph >= 0.86 ? (ph - 0.86) / 0.14 : -1;
     if (ph >= 0.62 && ph < 0.86) { const k = (ph - 0.62) / 0.24; circ(c, 266 + (246 - 266) * k, 1052 + (1046 - 1052) * k - Math.sin(k * 3.14) * 46, 4.5, '#fff'); }
     R(c, 244, 1030, 3, 112, '#6b4a2e'); R(c, 232, 1030, 15, 3, '#6b4a2e');
@@ -109,21 +109,21 @@ add({
     const ph = spawnPhase();
     const looking = !(ph > 0.33 && ph < 0.45);
     const hatless = ph >= 0.45 || ph < 0.33;
-    txt(c, 'NEW MEME', 362, 896, 8, '#fff', IMPACT, 'center', '#000');
-    txt(c, 'ME', 452, 900, 9, '#fff', IMPACT, 'center', '#000');
-    txt(c, 'THE TOY I WAS', 520, 895, 6.5, '#fff', IMPACT, 'center', '#000'); txt(c, 'BUILDING', 520, 903, 6.5, '#fff', IMPACT, 'center', '#000');
+    txt(c, 'NEW MEME', 362, 895, 7, '#fff', IMPACT, 'center', '#000');
+    txt(c, 'ME', 450, 895, 7, '#fff', IMPACT, 'center', '#000');
+    txt(c, 'THE TOY I WAS BUILDING', 520, 895, 5.4, '#fff', IMPACT, 'center', '#000'); txt(c, '', 520, 903, 6.5, '#fff', IMPACT, 'center', '#000');
 
-    person(c, 520, 1006, { s: 1.5, shirt: '#8ecae6', hair: '#3a2a1a', long: true, body: 1, head: looking ? -1 : 1, brow: looking ? 'angry' : 'flat', mouth: looking ? 'open' : 'flat', la: 1.15, ra: looking ? 0.9 : 0.12, lean: looking ? 0.05 : 0 });
-    person(c, 452, 1006, { s: 1.5, shirt: '#3d5a80', pants: '#22303f', hair: '#2b2118', body: 1, head: looking ? -1 : 1, brow: looking ? 'up' : 'flat', mouth: looking ? 'o' : 'smile', ra: 1.0, la: looking ? 0.5 : 0.12, cap: hatless ? undefined : '#ffd23f' });
+    person(c, 524, 1007, { s: 1.15, hs: 1.75, shirt: '#8ecae6', hair: '#3a2a1a', long: true, body: 1, head: looking ? -1 : 1, brow: looking ? 'angry' : 'flat', mouth: looking ? 'open' : 'flat', la: 1.2, ra: looking ? 0.9 : 0.12, walk: 0.6 });
+    person(c, 450, 1007, { s: 1.15, hs: 1.75, shirt: '#3d5a80', pants: '#22303f', hair: '#2b2118', body: 1, head: looking ? -1 : 1, brow: looking ? 'up' : 'flat', mouth: looking ? 'o' : 'smile', ra: 1.1, la: 0.2, walk: 0.6, cap: hatless ? undefined : '#ffd23f' });
     if (looking) {
       c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.8; c.setLineDash([2, 3]);
-      c.beginPath(); c.moveTo(438, 929); c.lineTo(380, 924); c.stroke(); c.setLineDash([]);
-      em(c, '💘', 408, 921 + wob(4, 1.5), 10);
-      txt(c, '!?', 541, 916, 11, '#e63946', IMPACT, 'center', '#000');
-      if (a < 3) for (let i = 0; i < 3; i++) em(c, '💢', 536 + i * 8, 934 - ((a * 20 + i * 6) % 16), 6);
+      c.beginPath(); c.moveTo(430, 938); c.lineTo(388, 932); c.stroke(); c.setLineDash([]);
+      em(c, '💘', 408, 926 + wob(4, 1.5), 9);
+      txt(c, '!?', 556, 922, 11, '#e63946', IMPACT, 'center', '#000');
+      if (a < 3) for (let i = 0; i < 3; i++) em(c, '💢', 548 + i * 6, 912 - ((a * 20 + i * 6) % 16), 6);
     }
     // she is nearest to us and walks on, facing us, unaware
-    person(c, 360, 1009, { s: 1.75, shirt: '#e63946', hair: '#5a3825', long: true, dress: true, mouth: 'smile', walk: T.now * 3 });
+    person(c, 362, 1009, { s: 1.3, hs: 1.75, shirt: '#e63946', hair: '#5a3825', long: true, dress: true, mouth: 'flat', walk: T.now * 3 });
   },
   click() { tone(500, 0.2, 'sine', 0.3, 900); },
 });

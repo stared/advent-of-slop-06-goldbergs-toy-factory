@@ -71,10 +71,10 @@ export function renderItem(it: Item) {
   if (!it.card) {
     // a raw concept: a thought, not a picture yet
     g.fillStyle = 'rgba(255,255,255,0.92)';
-    g.beginPath(); g.ellipse(SP / 2, SP / 2 - 3, 18, 14, 0, 0, 7); g.fill();
+    g.beginPath(); g.roundRect(1, 2, SP - 2, SP - 12, 6); g.fill();
     g.beginPath(); g.arc(9, SP - 7, 3.5, 0, 7); g.fill(); g.beginPath(); g.arc(4, SP - 2, 2, 0, 7); g.fill();
-    em(g, it.emoji, SP / 2, SP / 2 - 5, 17);
-    txt(g, it.word, SP / 2, SP / 2 + 7, Math.min(6, 150 / (it.word.length * 4.4)), '#444', 'sans-serif');
+    em(g, it.emoji, SP / 2, SP / 2 - 7, 13);
+    txt(g, it.word.toUpperCase(), SP / 2, SP / 2 + 6, Math.min(8.5, 60 / it.word.length), '#12101c', IMPACT);
     return;
   }
   R(g, 0, 0, SP, SP, it.likes >= 3 ? '#ffd23f' : '#fff');
@@ -399,12 +399,53 @@ export function drawBelts(c: C2D) {
   lift(c, 720, BY2, BY3);
   lift(c, 2550, BY2, BY2 - 130);
   lift(c, 3450, BY2, BY2 - 130, true);
+  chain(c);
   // glass chute for the rejects, from quality control down to the basement
   if (visible(1680, BY3, 40, 1000)) {
     R(c, 1682, BY3 + 9, 36, 1455 - BY3 - 40, 'rgba(160,220,255,0.13)');
     R(c, 1682, BY3 + 9, 2, 1455 - BY3 - 40, 'rgba(200,240,255,0.5)');
     R(c, 1716, BY3 + 9, 2, 1455 - BY3 - 40, 'rgba(200,240,255,0.5)');
     for (let y = BY3 + 80; y < 1400; y += 150) R(c, 1680, y, 40, 4, '#555a66');
+  }
+}
+/**
+ * The chain reaction inside: every picture on the line has a marble rolling on the rail under it. At each stop the marble
+ * knocks a row of dominoes, the last domino throws a lever, and the lever swings the thing that does the work.
+ */
+const STOPS: [number, number, keyof typeof ev, string, number][] = [
+  [760, BY1, 'photo', '🔔', 1], [1500, BY1, 'press', '🥾', 1], [2100, BY1, 'fry', '🕯️', 1], [3830, BY1, 'brain', '🔨', 1], [3900, BY2, 'jpeg', '🎁', -1],
+  [1500, BY3, 'qc', '🔔', 1], [3310, BY3, 'wrap', '🎀', 1],
+];
+function chain(c: C2D) {
+  // the rails
+  for (const [x0, x1, y] of [[200, 4120, BY1], [720, 4120, BY2], [720, 3760, BY3]] as const) {
+    if (!visible(x0, y, x1 - x0, 40)) continue;
+    R(c, x0, y + 31, x1 - x0, 1.5, '#c9a227');
+    for (let x = x0 + 60; x < x1; x += 120) R(c, x - 0.5, y + 9, 1, 22, '#8a6f1c');
+  }
+  // one marble under every item
+  for (const it of items) {
+    if (it.y !== BY1 && it.y !== BY2 && it.y !== BY3) continue;
+    if (!visible(it.x - 6, it.y + 20, 12, 14)) continue;
+    R(c, it.x - 3, it.y + 26, 6, 5, '#e63946'); R(c, it.x - 2, it.y + 25, 4, 7, '#e63946'); R(c, it.x - 1.5, it.y + 26.5, 1.5, 1.5, '#ffd6d6');
+  }
+  for (const [x, y, key, icon, dir] of STOPS) {
+    if (!visible(x - 70, y - 80, 140, 120)) continue;
+    const t = T.now - (ev[key] as number);
+    // four dominoes before the stop fall one after another, then stand up again
+    for (let i = 0; i < 4; i++) {
+      const k = t < 0 ? 0 : t < 2.2 ? Math.min(1, Math.max(0, (t - i * 0.07) / 0.12)) : Math.max(0, 1 - (t - 2.2 - (3 - i) * 0.1) / 0.3);
+      c.save(); c.translate(x - dir * (40 - i * 8), y + 31); c.rotate(dir * k * 1.15);
+      R(c, -1.5, -11, 3, 11, i % 2 ? '#f4f1ea' : '#2a9d8f'); R(c, -0.5, -8, 1, 1, '#12101c'); R(c, -0.5, -5, 1, 1, '#12101c');
+      c.restore();
+    }
+    // the lever under the belt and the arm it swings above the belt
+    const sw = t >= 0.3 && t < 1.2 ? Math.sin(((t - 0.3) / 0.9) * Math.PI) : 0;
+    c.save(); c.translate(x - dir * 6, y + 31); c.rotate(-dir * (0.5 - sw * 1.0)); R(c, -1, -14, 2, 14, '#8d99ae'); R(c, -2.5, -17, 5, 4, '#e63946'); c.restore();
+    R(c, x + dir * 52, y - 66, 2, 66, '#6b4a2e'); R(c, x + dir * 30, y - 66, 24, 2, '#6b4a2e');
+    c.save(); c.translate(x + dir * 31, y - 64); c.rotate(dir * (0.25 - sw * 1.1));
+    R(c, -0.5, 0, 1, 20, '#c9c4d6'); em(c, icon, 0, 26, 13);
+    c.restore();
   }
 }
 export function drawTags(c: C2D) {

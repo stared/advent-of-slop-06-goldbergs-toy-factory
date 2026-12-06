@@ -96,10 +96,10 @@ add({
     if (y) { circ(c, 1273, CW - 47, 1, '#7df9ff'); circ(c, 1274, CW - 44, 1, '#7df9ff'); }
     R(c, 1300, 706, 90, 4, '#f4f1ea'); R(c, 1340, 710, 5, 20, '#8d99ae');
     // a white cat behind its plate, sneering, unmoved
-    { const X = 1364, Y = 690; c.fillStyle = '#f4f1ea'; c.beginPath(); c.moveTo(X - 11, Y - 4); c.lineTo(X - 9, Y - 15); c.lineTo(X - 3, Y - 9); c.fill(); c.beginPath(); c.moveTo(X + 11, Y - 4); c.lineTo(X + 9, Y - 15); c.lineTo(X + 3, Y - 9); c.fill();
-      c.beginPath(); c.ellipse(X, Y, 12, 10.5, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(X, Y + 12, 10, 8, 0, 0, 7); c.fill();
-      R(c, X - 7, Y - 3, 5, 1.8, '#3a3a2a'); R(c, X + 2, Y - 3, 5, 1.8, '#3a3a2a'); line(c, X - 8, Y - 5.5, X - 2, Y - 4, '#888', 0.8); line(c, X + 8, Y - 5.5, X + 2, Y - 4, '#888', 0.8);
-      circ(c, X, Y + 1.5, 1.2, '#e5989b'); c.strokeStyle = '#555'; c.lineWidth = 0.9; c.beginPath(); c.arc(X + 1, Y + 6.5, 3, Math.PI + 0.4, -0.2); c.stroke(); } em(c, '🥗', 1340, 698, 12);
+    { const X = 1364, Y = 690; const w = '#f4f1ea';
+      R(c, X - 11, Y - 15, 5, 7, w); R(c, X + 6, Y - 15, 5, 7, w); R(c, X - 12, Y - 9, 24, 19, w); R(c, X - 10, Y + 10, 20, 10, w);
+      R(c, X - 8, Y - 3, 5, 2, '#3a3a2a'); R(c, X + 3, Y - 3, 5, 2, '#3a3a2a'); R(c, X - 8, Y - 6, 3, 1.4, '#777'); R(c, X - 5, Y - 5, 3, 1.4, '#777'); R(c, X + 5, Y - 6, 3, 1.4, '#777'); R(c, X + 2, Y - 5, 3, 1.4, '#777');
+      R(c, X - 1.5, Y + 1, 3, 2, '#e5989b'); R(c, X - 3, Y + 5, 6, 1.4, '#555'); R(c, X - 4.5, Y + 6.2, 1.6, 1.6, '#555'); R(c, X + 3, Y + 6.2, 1.6, 1.6, '#555'); } em(c, '🥗', 1340, 698, 12);
     if (y) { txt(c, '!!!!', 1280, 652, 12, '#ff4d4d', IMPACT, 'center', '#000'); txt(c, '?', 1378, 668, 12, '#fff', IMPACT, 'center', '#000'); }
   },
   click() { sfx.scream(); tone(900, 0.15, 'sine', 0.3, 700, 0.7); },

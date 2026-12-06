@@ -14,6 +14,8 @@ export interface LevelDef {
   slots: Slot[];
   build(S: Sim, parts: Part[]): void;
   coilRange?: [number, number];
+  /** in the long machine: where the cable from the stage before ends, when it is not at the first ball */
+  latch?: [number, number];
 }
 
 export function mkPart(id: string, type: PartType, hx: number, hy: number, len = 0.55): Part {
@@ -215,7 +217,7 @@ export const LEVELS: LevelDef[] = [
   gravity,
   { name: 'LEVER', toy: 'doll', parts: () => [{ ...mkPart('fulcrum', 'fulcrum', 1.2, 0.55), slot: 'rail' }], slots: [], build: buildLever, coilRange: [1.02, 1.2] },
   energy,
-  { name: 'FIRE', toy: 'duck', parts: () => [mkPart('p1', 'plate', 0.62, 0.15), mkPart('p2', 'plate', 0.84, 0.15), mkPart('ramp', 'ramp', 1.3, 0.15, 0.5)], slots: [{ id: 'h1', x: 0.45, y: 1.5, a: 0, accepts: ['plate'] }, { id: 'h2', x: 0.45, y: 1.54, a: 0, accepts: ['plate'] }], build: buildFire },
+  { name: 'FIRE', toy: 'duck', latch: [0.56, 1.46], parts: () => [mkPart('p1', 'plate', 0.62, 0.15), mkPart('p2', 'plate', 0.84, 0.15), mkPart('ramp', 'ramp', 1.3, 0.15, 0.5)], slots: [{ id: 'h1', x: 0.45, y: 1.5, a: 0, accepts: ['plate'] }, { id: 'h2', x: 0.45, y: 1.54, a: 0, accepts: ['plate'] }], build: buildFire },
   {
     name: 'CURRENT',
     toy: 'robot',

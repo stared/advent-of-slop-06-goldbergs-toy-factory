@@ -38,6 +38,8 @@ export interface PO {
   brow?: 'up' | 'angry' | 'flat' | 'sad'; mouth?: 'o' | 'smile' | 'open' | 'flat' | 'frown' | 'grin';
   /** arm angles from hanging down: ra swings to the right, la to the left */
   ra?: number; la?: number; cap?: string; walk?: number; lean?: number; sit?: boolean;
+  /** head size: above 1 for a billboard face that must read from afar */
+  hs?: number;
 }
 export function person(c: C2D, x: number, y: number, o: PO = {}) {
   // the same blocks as the workers, only bigger, so that a face fits: all rectangles, no curves
@@ -52,12 +54,17 @@ export function person(c: C2D, x: number, y: number, o: PO = {}) {
     R(c, -6 - wk, -20, 5, 20, legC); R(c, 1 + wk, -20, 5, 20, legC);
     R(c, -6 - wk + (b < 0 ? -2 : 0), -2, 5 + (b !== 0 ? 2 : 0), 2, ink); R(c, 1 + wk + (b < 0 ? -2 : 0), -2, 5 + (b !== 0 ? 2 : 0), 2, ink);
   }
+  const hs = o.hs ?? 1;
+  const big = () => { c.save(); c.translate(0, -43); c.scale(hs, hs); c.translate(0, 43); };
+  big();
   if (o.long) { if (h === 0) { R(c, -11, -58, 5, 24, hair); R(c, 6, -58, 5, 24, hair); } else R(c, h > 0 ? -12 : 5, -58, 7, 26, hair); }
+  c.restore();
   const arm = (px: number, a: number, dir: number) => { c.save(); c.translate(px, -39); c.rotate(-a * dir); R(c, -2, 0, 4, 13, shirt); R(c, -2, 13, 4, 4, skin); c.restore(); };
   arm(-6, o.la ?? 0.1, -1);
   if (o.dress) { R(c, -6, -42, 12, 10, shirt); R(c, -7, -32, 14, 7, shirt); R(c, -9, -25, 18, 7, shirt); R(c, -10, -18, 20, 7, shirt); }
   else R(c, -7, -42, 14, 23, shirt);
   arm(6, o.ra ?? 0.1, 1);
+  big();
   R(c, -2, -44, 4, 3, skin);
   R(c, -8, -59, 16, 16, skin);
   if (h !== 0) R(c, h > 0 ? 8 : -10, -52, 2, 3, skin);
@@ -65,7 +72,7 @@ export function person(c: C2D, x: number, y: number, o: PO = {}) {
   if (o.cap) { R(c, -8, -63, 16, 5, o.cap); R(c, h >= 0 ? 6 : -13, -59, 7, 2, o.cap); }
   const ex = h * 3;
   for (const dx of [-3.5, 3.5]) {
-    R(c, ex + dx - 2, -54, 4, 4, '#fff'); R(c, ex + dx - 1 + h, -53, 2, 2, ink);
+    R(c, ex + dx - 2, -54, 4, 4, '#fff'); R(c, ex + dx - 1 + h * 1.2, -53, 2, 2.4, ink);
     const inner = dx < 0 ? 1 : -1; // the half of the brow that is nearer the nose
     const by = o.brow === 'up' ? -57.5 : -56;
     const t = o.brow === 'angry' ? 1.4 : o.brow === 'sad' ? -1.4 : 0;
@@ -79,5 +86,6 @@ export function person(c: C2D, x: number, y: number, o: PO = {}) {
   else if (mo === 'frown') { R(c, mx - 3, my - 1, 6, 1.2, lip); R(c, mx - 4, my + 0.2, 1.2, 1.2, lip); R(c, mx + 2.8, my + 0.2, 1.2, 1.2, lip); }
   else if (mo === 'open') { R(c, mx - 3, my - 2.2, 6, 4.4, lip); R(c, mx - 2, my - 2.2, 4, 1, '#fff'); R(c, mx - 4, my + 1.2, 1.2, 1.4, lip); R(c, mx + 2.8, my + 1.2, 1.2, 1.4, lip); }
   else R(c, mx - 2.5, my - 0.5, 5, 1.2, lip);
+  c.restore();
   c.restore();
 }

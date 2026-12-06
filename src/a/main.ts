@@ -39,6 +39,71 @@ let lastPart: Part | null = null;
 let wasStalled = false;
 let ghosts: number[][] = [];
 
+// ---------- the long machine: every stage side by side, each one's end starts the next ----------
+const CHAIN = !new URLSearchParams(location.search).has('level');
+const NST = 9; // stages of the machine: the first nine levels
+const NT = CHAIN ? NST : LEVELS.length; // cogs on the bench
+const CAM_MAX = (NST - 1) * VW;
+const sims: Sim[] = [];
+let cp = 0; // checkpoint: stages before it are solved
+let active = 0; // the stage that is running
+let camX = 0;
+let camTo = 0;
+let pan: { x0: number; cam0: number } | null = null;
+let ghostStage = 0;
+const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+function saveCp(): void {
+  localStorage.setItem('gtf-a-cp', String(cp));
+}
+function focus(i: number): void {
+  levelIdx = clamp(i, 0, NST - 1);
+  sim = sims[levelIdx]!;
+  fx.setOrigin(levelIdx * VW);
+}
+function buildStage(i: number): void {
+  levelIdx = i;
+  rebuild();
+}
+function stageAt(hudX: number): number {
+  return clamp(Math.floor((hudX + camX) / VW), 0, NST - 1);
+}
+/** run a solved stage to its end without sound, so it stands there done */
+function solveQuiet(i: number): boolean {
+  buildStage(i);
+  sim.quiet = true;
+  let at = -1;
+  for (let n = 0; n < 40 / DT; n++) {
+    sim.step();
+    if (sim.won || sim.handoff) {
+      if (at < 0) at = sim.t;
+      if (sim.t - at > 0.6) break;
+    } else if (sim.stalled) break;
+  }
+  return sim.won || sim.handoff;
+}
+function chainInit(): void {
+  cp = clamp(Number(localStorage.getItem('gtf-a-cp') ?? 0) || 0, 0, NST);
+  for (let i = 0; i < NST; i++) {
+    if (i < cp && !solveQuiet(i)) cp = i;
+    if (i >= cp) buildStage(i);
+  }
+  fx.resetFx();
+  focus(Math.min(cp, NST - 1));
+  camX = camTo = levelIdx * VW;
+}
+/** everything back to the start (new gravity, or a replay of the whole machine) */
+function chainRestart(): void {
+  const keep = levelIdx;
+  cp = 0;
+  saveCp();
+  mode = 'build';
+  acc = 0;
+  winFx = 0;
+  fx.resetFx();
+  for (let j = NST - 1; j >= 0; j--) buildStage(j);
+  focus(keep);
+}
+
 function def() {
   return LEVELS[levelIdx]!;
 }
@@ -47,10 +112,31 @@ function parts(): Part[] {
 }
 function rebuild(): void {
   sim = new Sim();
+  if (CHAIN) {
+    sim.chain = { first: levelIdx === 0, last: levelIdx === NST - 1 };
+    sims[levelIdx] = sim;
+    fx.setOrigin(levelIdx * VW);
+  }
   def().build(sim, parts());
+  if (CHAIN && def().latch) sim.latch = def().latch ?? null;
   for (const b of sim.world.bodies) b.sync();
 }
 function reset(): void {
+  if (CHAIN) {
+    if (mode === 'run' && sim.t > 0.3 && !sim.handoff && !sim.won) {
+      ghosts = sim.trails;
+      ghostStage = levelIdx;
+    }
+    mode = 'build';
+    acc = 0;
+    winFx = 0;
+    fx.resetFx();
+    // back to the checkpoint: only the stage that broke is set up again
+    if (cp < NST) buildStage(cp);
+    focus(Math.min(cp, NST - 1));
+    camTo = levelIdx * VW;
+    return;
+  }
   if (mode === 'run' && sim.t > 0.3) ghosts = sim.trails;
   mode = 'build';
   acc = 0;
@@ -60,13 +146,27 @@ function reset(): void {
 }
 function run(): void {
   if (mode === 'run') return;
-  rebuild();
+  if (CHAIN) {
+    if (cp >= NST) cp = 0; // all done: play the whole machine again
+    saveCp();
+    for (let j = NST - 1; j >= cp; j--) buildStage(j);
+    active = cp;
+    focus(active);
+    camTo = active * VW;
+  } else rebuild();
   mode = 'run';
   acc = 0;
   fx.click(0.9, 300, 0.12);
   fx.tone(140, 0.15, 'square', 0.1);
 }
 function setLevel(i: number): void {
+  if (CHAIN) {
+    // the cogs only move the camera along the machine
+    const k = clamp(i, 0, NST - 1);
+    camTo = k * VW;
+    if (mode === 'build') focus(k);
+    return;
+  }
   levelIdx = Math.max(0, Math.min(LEVELS.length - 1, i));
   localStorage.setItem('gtf-a-level', String(levelIdx));
   hintT = 0;
@@ -108,6 +208,8 @@ const COLS = 6;
 const tokenX = (i: number): number => 1.99 + (i % COLS) * 0.128;
 const tokenY = (i: number): number => (i < COLS ? 0.205 : 0.085);
 const BELL = { x: 2.84, y: 0.085 };
+const ARROW_X = 0.075;
+const ARROW_Y = 0.95;
 const PLANET = { x: 2.84, y: 0.2 };
 // the workshop can be moved: gravity of Earth, Moon, Mars, Jupiter (m/s²)
 const PLANETS: [string, number, string, string][] = [
@@ -196,7 +298,13 @@ function near(x: number, y: number, o: { x: number; y: number }, r: number): boo
 canvas.addEventListener('pointerdown', (e) => {
   fx.initAudio();
   fat = e.pointerType === 'touch' ? 1.7 : 1;
-  const [x, y] = toWorld(e);
+  let [x, y] = toWorld(e);
+  const hudX = x;
+  const startPan = (): void => {
+    pan = { x0: hudX, cam0: camX };
+    canvas!.setPointerCapture(e.pointerId);
+    canvas!.style.cursor = 'grabbing';
+  };
   pointer = [x, y];
   if (near(x, y, LEVER, 0.15)) {
     if (mode === 'build') run();
@@ -211,18 +319,39 @@ canvas.addEventListener('pointerdown', (e) => {
     planet = (planet + 1) % PLANETS.length;
     setG(PLANETS[planet]![1]);
     fx.tone(300 + planet * 120, 0.25, 'sine', 0.15, 0, 500 + planet * 150);
-    reset();
+    if (CHAIN) chainRestart();
+    else reset();
     ghosts = [];
     return;
   }
-  for (let i = 0; i < LEVELS.length; i++) {
+  for (let i = 0; i < NT; i++) {
     if (near(x, y, { x: tokenX(i), y: tokenY(i) }, 0.066)) {
       fx.click(0.5, 1500);
       setLevel(i);
       return;
     }
   }
-  if (sim.won && Math.abs(x - sim.boxX) < 0.22 && y < FLOOR + 0.4 && y > FLOOR) {
+  if (CHAIN) {
+    // arrows on the wall: along the machine, one stage at a time
+    for (const d of [-1, 1]) {
+      if (near(x, y, { x: d < 0 ? ARROW_X : VW - ARROW_X, y: ARROW_Y }, 0.09) && (d < 0 ? camTo > 0.01 : camTo < CAM_MAX - 0.01)) {
+        fx.click(0.4, 1800);
+        setLevel((d < 0 ? Math.ceil(camTo / VW - 0.01) : Math.floor(camTo / VW + 0.01)) + d);
+        return;
+      }
+    }
+  }
+  if (CHAIN) {
+    const st = stageAt(hudX);
+    if (mode === 'build') focus(st);
+    else if (st !== active) {
+      startPan();
+      return;
+    }
+    x = hudX + camX - levelIdx * VW;
+    pointer = [x, y];
+  }
+  if (!CHAIN && sim.won && Math.abs(x - sim.boxX) < 0.22 && y < FLOOR + 0.4 && y > FLOOR) {
     fx.click(0.5, 1500);
     setLevel((levelIdx + 1) % LEVELS.length);
     return;
@@ -236,12 +365,23 @@ canvas.addEventListener('pointerdown', (e) => {
   if (mode === 'run') {
     // touching a part while running goes back to building
     if (pick(x, y)) reset();
-    else return;
+    else {
+      if (CHAIN) startPan();
+      return;
+    }
   }
   const hit = pick(x, y);
-  if (!hit) return;
+  if (!hit) {
+    if (CHAIN) startPan();
+    return;
+  }
   const p = hit.part;
   lastPart = p;
+  if (CHAIN && levelIdx < cp) {
+    // a solved stage is touched: the machine has to prove itself again from here
+    cp = levelIdx;
+    saveCp();
+  }
   canvas!.setPointerCapture(e.pointerId);
   if (slides(p)) drag = { part: p, kind: 'coil', dx: x - p.x, dy: y - p.y };
   else if (isRamp(p)) {
@@ -272,14 +412,23 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  const [x, y] = toWorld(e);
+  let [x, y] = toWorld(e);
+  const hudX = x;
+  if (pan) {
+    camX = camTo = clamp(pan.cam0 - (hudX - pan.x0), 0, CAM_MAX);
+    return;
+  }
+  if (CHAIN) {
+    if (!drag && mode === 'build') focus(stageAt(hudX));
+    x = hudX + camX - levelIdx * VW;
+  }
   pointer = [x, y];
   if (!drag) {
     const h = mode === 'build' ? pick(x, y) : null;
     hover = h?.part ?? null;
     hoverEnd = h?.end ?? 0;
-    const overUi = near(x, y, LEVER, 0.15) || LEVELS.some((_, i) => near(x, y, { x: tokenX(i), y: tokenY(i) }, 0.066)) || near(x, y, BELL, 0.05) || near(x, y, PLANET, 0.055);
-    canvas!.style.cursor = overUi ? 'pointer' : hover ? (hoverEnd ? 'crosshair' : 'grab') : 'default';
+    const overUi = near(hudX, y, LEVER, 0.15) || LEVELS.some((_, i) => i < NT && near(hudX, y, { x: tokenX(i), y: tokenY(i) }, 0.066)) || near(hudX, y, BELL, 0.05) || near(hudX, y, PLANET, 0.055);
+    canvas!.style.cursor = overUi ? 'pointer' : hover ? (hoverEnd ? 'crosshair' : 'grab') : CHAIN && y > FLOOR ? 'ew-resize' : 'default';
     return;
   }
   const p = drag.part;
@@ -304,6 +453,8 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 function drop(): void {
+  if (pan) canvas!.style.cursor = 'default';
+  pan = null;
   if (!drag) return;
   const p = drag.part;
   if (isRamp(p) || isFree(p)) {
@@ -337,6 +488,11 @@ canvas.addEventListener('pointercancel', drop);
 canvas.addEventListener(
   'wheel',
   (e) => {
+    if (CHAIN && !drag && !(hover && isRamp(hover) && hover.slot && mode === 'build')) {
+      camTo = clamp(camTo + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.004, 0, CAM_MAX);
+      e.preventDefault();
+      return;
+    }
     const p = drag?.part ?? hover;
     if (p && isRamp(p) && p.slot && mode === 'build') {
       p.a += Math.sign(e.deltaY) * (p.type === 'mirror' ? Math.PI / 36 : 0.05);
@@ -357,8 +513,16 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'w') setLevel(LEVELS.length - 1);
   else if (e.key.startsWith('Arrow') || e.key === 'q' || e.key === 'e') {
     // fine adjustment of the part under the pointer, or the one touched last
+    if (CHAIN && !hover && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      setLevel(Math.round(camTo / VW) + (e.key === 'ArrowLeft' ? -1 : 1));
+      return;
+    }
     const p = hover ?? lastPart;
-    if (!p || mode !== 'build' || !p.slot) return;
+    if (!p || mode !== 'build' || !p.slot || !parts().includes(p)) return;
+    if (CHAIN && levelIdx < cp) {
+      cp = levelIdx;
+      saveCp();
+    }
     const step = e.shiftKey ? 0.02 : 0.005;
     const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
     const dy = e.key === 'ArrowDown' ? -step : e.key === 'ArrowUp' ? step : 0;
@@ -400,7 +564,7 @@ function drawBackground(c: Ctx): void {
   text(c, def().name === 'WORKSHOP' ? '∞ · WORKSHOP' : `${levelIdx + 1} · ${def().name}`, 0.33, 1.7, 0.04, '#4a3613');
 }
 
-function drawUi(c: Ctx, time: number): void {
+function drawTray(c: Ctx, time: number): void {
   // tray
   const tray = parts().filter((p) => !slides(p));
   if (tray.length) {
@@ -437,7 +601,7 @@ function drawUi(c: Ctx, time: number): void {
       c.scale(1.08, 1.08);
     } else {
       const idx = parts().indexOf(p);
-      const nudge = !done.has(levelIdx) && mode === 'build' ? 0.01 * Math.max(0, Math.sin(time * 2.5 - idx * 0.9)) ** 6 : 0;
+      const nudge = !(CHAIN ? levelIdx < cp : done.has(levelIdx)) && mode === 'build' ? 0.01 * Math.max(0, Math.sin(time * 2.5 - idx * 0.9)) ** 6 : 0;
       c.translate(p.hx, p.hy + (hover === p ? 0.012 : nudge));
     }
     drawPart(c, p.type, p.len);
@@ -495,6 +659,34 @@ function drawUi(c: Ctx, time: number): void {
       }
     }
   }
+}
+
+function drawHud(c: Ctx, time: number): void {
+  if (CHAIN) {
+    // the lever and the cogs stand on their own boards, the trays of the stages slide by behind them
+    for (const [bx, bw] of [
+      [-0.02, 0.43],
+      [1.9, 1.32],
+    ] as [number, number][]) {
+      c.fillStyle = '#7a5a3a';
+      c.fillRect(bx, 0, bw, FLOOR - 0.036);
+      c.fillStyle = 'rgba(42,32,25,0.12)';
+      for (let i = 0; i < 9; i++) c.fillRect(bx, 0.03 + i * 0.027 + Math.sin(i * 5) * 0.004, bw, 0.003);
+      line(c, [bx, 0, bx, FLOOR - 0.036, bx + bw, FLOOR - 0.036, bx + bw, 0], 'rgba(42,32,25,0.5)', LW * 0.6);
+    }
+    for (const d of [-1, 1]) {
+      if (d < 0 ? camTo <= 0.01 : camTo >= CAM_MAX - 0.01) continue;
+      const ax = (d < 0 ? ARROW_X : VW - ARROW_X) + d * 0.008 * Math.sin(time * 4);
+      disc(c, ax, ARROW_Y, 0.05, 'rgba(58,44,32,0.55)', 0);
+      c.beginPath();
+      c.moveTo(ax + d * 0.026, ARROW_Y);
+      c.lineTo(ax - d * 0.014, ARROW_Y + 0.028);
+      c.lineTo(ax - d * 0.014, ARROW_Y - 0.028);
+      c.closePath();
+      c.fillStyle = '#f1e6cf';
+      c.fill();
+    }
+  }
   // start lever
   const target = mode === 'run' ? 1 : 0;
   leverAnim += (target - leverAnim) * 0.3;
@@ -532,17 +724,18 @@ function drawUi(c: Ctx, time: number): void {
   c.fill();
 
   // level tokens
-  for (let i = 0; i < LEVELS.length; i++) {
+  for (let i = 0; i < NT; i++) {
     const x = tokenX(i);
     const TOKEN_Y = tokenY(i);
-    const cur = i === levelIdx;
-    const next = sim.won && i === levelIdx + 1 && sim.t - sim.wonAt > 0.8 && def().name !== 'WORKSHOP';
+    const cur = i === (CHAIN ? Math.round(camX / VW) : levelIdx);
+    const isDone = CHAIN ? i < cp : done.has(i);
+    const next = !CHAIN && sim.won && i === levelIdx + 1 && sim.t - sim.wonAt > 0.8 && def().name !== 'WORKSHOP';
     const r = 0.047 + (next ? 0.008 * Math.sin(time * 8) : 0);
     c.save();
     c.translate(x, TOKEN_Y);
     // when every numbered level is done the whole gear train keeps turning
-    const allDone = done.size >= LEVELS.length - 1;
-    c.rotate(cur && mode === 'run' ? time * 1.5 : allDone ? time * 0.5 * (i % 2 ? 1 : -1) : 0);
+    const allDone = CHAIN ? cp >= NST : done.size >= LEVELS.length - 1;
+    c.rotate((CHAIN ? i === active : cur) && mode === 'run' ? time * 1.5 : allDone ? time * 0.5 * (i % 2 ? 1 : -1) : 0);
     c.beginPath();
     for (let k = 0; k < 16; k++) {
       const a = (k / 16) * Math.PI * 2;
@@ -551,7 +744,7 @@ function drawUi(c: Ctx, time: number): void {
       c.lineTo(Math.cos(a + 0.1) * rr, Math.sin(a + 0.1) * rr);
     }
     c.closePath();
-    c.fillStyle = cur ? COL.mustard : done.has(i) ? COL.teal : '#a89a82';
+    c.fillStyle = cur ? COL.mustard : isDone ? COL.teal : '#a89a82';
     c.fill();
     c.lineWidth = LW;
     c.strokeStyle = INK;
@@ -559,7 +752,8 @@ function drawUi(c: Ctx, time: number): void {
     c.restore();
     disc(c, x, TOKEN_Y, r * 0.62, COL.paper, LW * 0.6);
     text(c, LEVELS[i]!.name === 'WORKSHOP' ? '∞' : String(i + 1), x, TOKEN_Y - 0.002, 0.044, INK);
-    if (done.has(i)) {
+    if (CHAIN && isDone && cur) disc(c, x + 0.045, TOKEN_Y + 0.04, 0.014, COL.teal, LW * 0.6);
+    if (!CHAIN && done.has(i)) {
       // the toy that was made here sits on the gear
       c.save();
       c.translate(x + 0.05, TOKEN_Y + 0.035);
@@ -631,11 +825,13 @@ function drawUi(c: Ctx, time: number): void {
   c.restore();
   text(c, 'g = ' + pl[1].toFixed(2), PLANET.x + 0.065, PLANET.y + 0.012, 0.03, '#e9d9b0', 'left');
   text(c, 'm/s²', PLANET.x + 0.065, PLANET.y - 0.022, 0.024, 'rgba(233,217,176,0.7)', 'left');
+}
 
+function drawHint(c: Ctx): void {
   // first-visit hint: a hand that drags the first loose part
   hintT += 1 / 60;
   const loose = parts().find((p) => !p.slot);
-  if (mode === 'build' && !drag && loose && levelIdx === 0 && !done.has(0) && hintT > 2) {
+  if (mode === 'build' && !drag && loose && levelIdx === 0 && (CHAIN ? cp === 0 : !done.has(0)) && hintT > 2) {
     const k = (hintT * 0.5) % 1;
     const e = k < 0.7 ? k / 0.7 : 1;
     const tx = 0.9;
@@ -661,6 +857,61 @@ function drawUi(c: Ctx, time: number): void {
   }
 }
 
+/** the cable that comes in from the stage before, and the pin it pulls */
+function drawLink(c: Ctx): void {
+  if (levelIdx === 0) return;
+  box(c, -0.03, FLOOR, 0.06, VH, COL.woodDark, 0.004);
+  const L = sim.latch;
+  if (!L) return;
+  const lit = sims[levelIdx - 1]?.handoff;
+  const path = [-0.04, FLOOR - 0.015, 0.07, FLOOR - 0.015, 0.07, L[1] - 0.05, L[0], L[1] - 0.05];
+  line(c, path, INK, LW * 1.6);
+  line(c, path, lit ? COL.mustard : '#6d6257', LW * 0.8);
+  if (lit && sim.t > 0 && sim.t < 0.5) {
+    // the pulse that pulls the pin
+    const k = sim.t / 0.5;
+    const len = [0.11, FLOOR - 0.015 - (L[1] - 0.05), L[0] - 0.07].map(Math.abs);
+    let d = k * (len[0]! + len[1]! + len[2]!);
+    let px = -0.04;
+    let py = FLOOR - 0.015;
+    if (d < len[0]!) px += d;
+    else if ((d -= len[0]!) < len[1]!) { px = 0.07; py += Math.sign(L[1] - 0.05 - py) * d; }
+    else { px = 0.07 + Math.sign(L[0] - 0.07) * (d - len[1]!); py = L[1] - 0.05; }
+    disc(c, px, py, 0.016, '#fff3b8', LW * 0.5);
+  }
+  box(c, L[0] - 0.02, L[1] - 0.07, 0.04, 0.035, COL.navy, 0.006, LW * 0.7);
+  if (sim.t === 0) box(c, L[0] - 0.007, L[1] - 0.04, 0.014, 0.075, COL.red, 0.004, LW * 0.6);
+}
+
+function drawStage(c: Ctx, time: number): void {
+  drawBackground(c);
+  for (const [str, x, y, size] of sim.scribbles) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.04);
+    c.scale(0.001, -0.001);
+    c.font = `italic 600 ${size * 1000}px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive`;
+    c.fillStyle = 'rgba(84,70,52,0.62)';
+    c.fillText(str, 0, 0);
+    c.restore();
+  }
+  if (CHAIN) drawLink(c);
+  for (const e of sim.ents) e.draw?.(c);
+  // ghost of the last attempt
+  c.fillStyle = 'rgba(39,66,95,0.3)';
+  for (const tr of CHAIN && levelIdx !== ghostStage ? [] : ghosts) {
+    for (let i = 0; i < tr.length; i += 4) {
+      c.beginPath();
+      c.arc(tr[i]!, tr[i + 1]!, 0.006, 0, 7);
+      c.fill();
+    }
+  }
+  for (const b of sim.world.bodies) b.draw?.(c);
+  for (const e of sim.ents) e.front?.(c);
+  drawTray(c, time);
+  drawHint(c);
+}
+
 let lastT = performance.now();
 function frame(now: number): void {
   const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -671,13 +922,37 @@ function frame(now: number): void {
     acc += dt * fx.timeScale * (userSlow ? 0.2 : 1);
     let n = 0;
     while (acc >= DT && n < 60) {
-      sim.step();
+      if (CHAIN) {
+        // the stage before keeps settling for a moment; the active one runs
+        const prev = sims[active - 1];
+        if (prev && prev.t - prev.handAt < 2.5) {
+          fx.setOrigin((active - 1) * VW);
+          prev.step();
+        }
+        fx.setOrigin(active * VW);
+        const s = sims[active]!;
+        s.step();
+        if (s.handoff && active < NST - 1 && s.t - s.handAt > 0.3) {
+          // the pad's cable pulls the latch of the next stage
+          s.quiet = true;
+          cp = active + 1;
+          saveCp();
+          active++;
+          focus(active);
+          camTo = active * VW;
+          fx.click(0.6, 900, 0.06);
+        }
+      } else sim.step();
       acc -= DT;
       n++;
     }
     if (n >= 60) acc = 0;
+    if (CHAIN && sim.won && cp < NST) {
+      cp = NST;
+      saveCp();
+    }
     if (sim.won) {
-      if (!done.has(levelIdx)) {
+      if (!CHAIN && !done.has(levelIdx)) {
         done.add(levelIdx);
         localStorage.setItem('gtf-a-done', JSON.stringify([...done]));
       }
@@ -700,31 +975,29 @@ function frame(now: number): void {
   c.beginPath();
   c.rect(0, 0, VW, VH);
   c.clip();
-  drawBackground(c);
-  for (const [str, x, y, size] of sim.scribbles) {
+  camX += (camTo - camX) * Math.min(1, dt * 4);
+  if (CHAIN) {
+    const keep = levelIdx;
+    const i0 = Math.floor(camX / VW);
     c.save();
-    c.translate(x, y);
-    c.rotate(-0.04);
-    c.scale(0.001, -0.001);
-    c.font = `italic 600 ${size * 1000}px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive`;
-    c.fillStyle = 'rgba(84,70,52,0.62)';
-    c.fillText(str, 0, 0);
-    c.restore();
-  }
-  for (const e of sim.ents) e.draw?.(c);
-  // ghost of the last attempt
-  c.fillStyle = 'rgba(39,66,95,0.3)';
-  for (const tr of ghosts) {
-    for (let i = 0; i < tr.length; i += 4) {
-      c.beginPath();
-      c.arc(tr[i]!, tr[i + 1]!, 0.006, 0, 7);
-      c.fill();
+    c.translate(-camX, 0);
+    for (let i = Math.max(0, i0); i <= Math.min(NST - 1, i0 + 1); i++) {
+      levelIdx = i;
+      sim = sims[i]!;
+      c.save();
+      c.translate(i * VW, 0);
+      drawStage(c, time);
+      c.restore();
     }
+    levelIdx = keep;
+    sim = sims[keep]!;
+    fx.drawFx(c);
+    c.restore();
+  } else {
+    drawStage(c, time);
+    fx.drawFx(c);
   }
-  for (const b of sim.world.bodies) b.draw?.(c);
-  for (const e of sim.ents) e.front?.(c);
-  fx.drawFx(c);
-  drawUi(c, time);
+  drawHud(c, time);
   const slowK = Math.max(0, 1 - fx.timeScale);
   if (slowK > 0.02 && mode === 'run') {
     c.fillStyle = `rgba(30,22,16,${0.5 * slowK})`;
@@ -735,7 +1008,8 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-reset();
+if (CHAIN) chainInit();
+else reset();
 requestAnimationFrame(frame);
 
 // ---------- hooks for automated play-testing ----------
@@ -763,6 +1037,7 @@ function place(id: string, a: number | string, b?: number, ang?: number): void {
 }
 function toScreen(x: number, y: number): [number, number] {
   const r = canvas!.getBoundingClientRect();
+  if (CHAIN) x += levelIdx * VW - camX;
   if (turned) return [r.left + ((offY + y * S) / canvas!.width) * r.width, r.top + ((offX + x * S) / canvas!.height) * r.height];
   return [r.left + ((offX + x * S) / canvas!.width) * r.width, r.top + ((offY + (VH - y) * S) / canvas!.height) * r.height];
 }
@@ -788,5 +1063,17 @@ Object.assign(window, {
     DT,
     physTests,
     tokenPos: (i: number) => [tokenX(i), tokenY(i)],
+    chain: () => ({ on: CHAIN, cp, active, camX, camTo, stage: levelIdx, mode, stalled: sim.stalled, won: sim.won }),
+    goto: setLevel,
+    /** test hooks: stand every stage in its solved state; put the camera somewhere */
+    chainSolve: () => {
+      localStorage.setItem('gtf-a-cp', String(NST));
+      chainInit();
+      return cp;
+    },
+    cam: (x: number) => {
+      camX = camTo = clamp(x, 0, CAM_MAX);
+    },
+    hudScreen: (x: number, y: number) => toScreen(CHAIN ? x - levelIdx * VW + camX : x, y),
   },
 });

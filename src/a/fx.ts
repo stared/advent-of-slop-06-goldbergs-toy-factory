@@ -39,8 +39,14 @@ export function slow(to: number, seconds: number): void {
   slowUntil = clock + seconds;
 }
 
+/** where the stage that is spawning stands in the long machine */
+let originX = 0;
+export function setOrigin(x: number): void {
+  originX = x;
+}
 export function spawn(kind: P['kind'], x: number, y: number, n: number, speed: number, color: string, size = 0.008, life = 0.6, grav = -3, up = 0): void {
   if (parts.length > 900) return;
+  x += originX;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const s = speed * (0.3 + Math.random() * 0.7);
