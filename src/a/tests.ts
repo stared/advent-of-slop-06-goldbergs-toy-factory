@@ -1,0 +1,196 @@
+// Numeric checks of the physics against textbook formulas. Run from the console: __a.physTests()
+import { Body, G, World } from './phys';
+import { Circuit } from './circuit';
+import { DT, Sim, type Part } from './game';
+import { A1_0, A2_0, CD, FH, HOSE, W1, W2, YB2, buildWater } from './water';
+import { N_GLASS, fresnel, trace } from './optics';
+
+export interface Check {
+  name: string;
+  got: number;
+  want: number;
+  tol: number; // relative
+  ok: boolean;
+}
+
+function check(name: string, got: number, want: number, tol: number): Check {
+  return { name, got, want, tol, ok: Math.abs(got - want) <= tol * Math.max(1e-9, Math.abs(want)) };
+}
+
+export function physTests(): Check[] {
+  const out: Check[] = [];
+
+  // 1. pendulum: energy is conserved, period matches the large-amplitude series
+  {
+    const w = new World();
+    const L = 0.55;
+    const r = 0.05;
+    const m = 0.7;
+    const b = new Body('hinge');
+    b.x = 0;
+    b.y = 2;
+    b.m = m;
+    b.I = m * L * L + 0.4 * m * r * r;
+    b.cy = -L;
+    b.add(0, -L, 0, -L, r);
+    const th = Math.PI / 3;
+    b.a = -th;
+    w.add(b);
+    const e0 = b.energy();
+    const eRef = m * G * L * (1 - Math.cos(th));
+    let crossings = 0;
+    let tFirst = 0;
+    let tLast = 0;
+    let prev = b.a;
+    let worst = 0;
+    for (let i = 0; i < 10 / DT; i++) {
+      w.step(DT);
+      worst = Math.max(worst, Math.abs(b.energy() - e0));
+      if (prev < 0 && b.a >= 0) {
+        if (crossings === 0) tFirst = w.time;
+        tLast = w.time;
+        crossings++;
+      }
+      prev = b.a;
+    }
+    out.push(check('pendulum energy drift over 10 s (fraction of swing energy)', worst / eRef, 0, 0) );
+    out[out.length - 1]!.ok = worst / eRef < 0.01;
+    const period = (tLast - tFirst) / (crossings - 1);
+    const T0 = 2 * Math.PI * Math.sqrt(b.I / (m * G * L));
+    const series = 1 + th ** 2 / 16 + (11 * th ** 4) / 3072 + (173 * th ** 6) / 737280;
+    out.push(check('pendulum period at 60° amplitude, s', period, T0 * series, 0.005));
+  }
+
+  // 2. a ball rolling down a plank without slipping: a = 5/7 g sin θ
+  {
+    const w = new World();
+    const th = (12 * Math.PI) / 180;
+    const p = new Body('static');
+    p.add(0, 0, 3 * Math.cos(th), -3 * Math.sin(th), 0.012);
+    p.mu = 0.6;
+    w.add(p);
+    const r = 0.03;
+    const ball = new Body('free');
+    ball.m = 0.88;
+    ball.I = 0.4 * ball.m * r * r;
+    ball.add(0, 0, 0, 0, r);
+    ball.mu = 0.6;
+    ball.x = 0.2 * Math.cos(th) + Math.sin(th) * (r + 0.012);
+    ball.y = -0.2 * Math.sin(th) + Math.cos(th) * (r + 0.012);
+    w.add(ball);
+    for (let i = 0; i < 0.3 / DT; i++) w.step(DT);
+    const v1 = Math.hypot(ball.vx, ball.vy);
+    for (let i = 0; i < 0.5 / DT; i++) w.step(DT);
+    const v2 = Math.hypot(ball.vx, ball.vy);
+    out.push(check('rolling ball acceleration on a 12° plank, m/s²', (v2 - v1) / 0.5, (5 / 7) * G * Math.sin(th), 0.02));
+    out.push(check('rolling without slipping: v / (ω r)', v2 / Math.abs(ball.w * r), 1, 0.02));
+  }
+
+  // 3. RC charging: after one time constant the capacitor is at 1 - 1/e
+  {
+    const c = new Circuit(3);
+    c.branch(0, 1, 0.5, 9);
+    c.branch(1, 2, 6);
+    const cap = c.cap(2, 0, 0.1);
+    const tau = 6.5 * 0.1;
+    for (let i = 0; i < Math.round(tau / DT); i++) c.step(DT);
+    out.push(check('RC: capacitor voltage after τ = RC, V', cap.v, 9 * (1 - Math.exp(-1)), 0.01));
+  }
+
+  // 4. RL: current after one time constant L/R
+  {
+    const c = new Circuit(2);
+    const br = c.branch(0, 1, 2, 9, 0.5);
+    c.branch(1, 0, 1e-3);
+    const tau = 0.5 / 2.001;
+    for (let i = 0; i < Math.round(tau / DT); i++) c.step(DT);
+    out.push(check('RL: current after τ = L/R, A', br.i, (9 / 2.001) * (1 - Math.exp(-1)), 0.01));
+  }
+
+  // 5. Kirchhoff: divider with a diode
+  {
+    const c = new Circuit(3);
+    c.branch(0, 1, 1, 9);
+    const d = c.diode(1, 2, 0.6, 1);
+    c.branch(2, 0, 100);
+    c.step(DT);
+    out.push(check('diode + resistor: current, A', d.i, (9 - 0.6) / 102, 0.001));
+  }
+
+  // 6. free fall of a slider
+  {
+    const w = new World();
+    const b = new Body('slider');
+    b.s = 2;
+    b.m = 0.05;
+    w.add(b);
+    for (let i = 0; i < 0.4 / DT; i++) w.step(DT);
+    out.push(check('free fall distance after 0.4 s, m', 2 - b.s, 0.5 * G * 0.16, 0.01));
+  }
+
+  // 7. elastic-ish collision conserves momentum
+  {
+    const w = new World();
+    const mk = (x: number, v: number, m: number): Body => {
+      const b = new Body('slider');
+      b.ux = 1;
+      b.uy = 0;
+      b.s = x;
+      b.sv = v;
+      b.m = m;
+      b.e = 0.5;
+      b.add(0, 0, 0, 0, 0.05);
+      return w.add(b);
+    };
+    const a = mk(0, 2, 0.7);
+    const b = mk(0.5, 0, 0.88);
+    for (let i = 0; i < 0.5 / DT; i++) w.step(DT);
+    out.push(check('collision: momentum after / before', (a.sv * 0.7 + b.sv * 0.88) / 1.4, 1, 0.001));
+    out.push(check('collision: restitution (v2 - v1) / u', (b.sv - a.sv) / 2, 0.5, 0.02));
+  }
+
+  // 8. optics: Fresnel loss at normal incidence, mirror at 45°, sideways shift through a tilted slab
+  {
+    out.push(check('Fresnel reflectance of glass at normal incidence', fresnel(1, N_GLASS, 1), ((N_GLASS - 1) / (N_GLASS + 1)) ** 2, 1e-9));
+    const far: [number, number, number, number] = [5, -5, 5, 5];
+    const m = trace(0, 0, 1, 0, 1, [[0.9, 0.1, 1.1, -0.1]], [], [], [-5, -3, 5, -3]);
+    out.push(check('mirror at 45°: beam goes straight down, x of the hit', m.pts[m.pts.length - 2]!, 1, 1e-9));
+    out.push(check('mirror keeps 95 % of the power', m.power, 0.95, 1e-9));
+    const th = 0.45;
+    const t = 0.1;
+    const c = Math.cos(th);
+    const sn = Math.sin(th);
+    // slab of thickness t whose normal is tilted by th from the beam
+    const face = (d: number): [number, number, number, number] => [1 + d * c - 2 * sn, d * sn + 2 * c, 1 + d * c + 2 * sn, d * sn - 2 * c];
+    const g = trace(0, 0, 1, 0, 1, [], [], [face(0), face(t)], far);
+    const thr = Math.asin(sn / N_GLASS);
+    out.push(check('glass slab: sideways shift of the beam, m', Math.abs(g.pts[g.pts.length - 1]!), (t * Math.sin(th - thr)) / Math.cos(thr), 1e-6));
+    out.push(check('glass slab: beam leaves parallel (cos of incidence on a wall across)', g.cos, 1, 1e-9));
+    const R = fresnel(1, N_GLASS, c);
+    out.push(check('glass slab: transmitted power', g.power, (1 - R) * (1 - fresnel(N_GLASS, 1, Math.cos(thr))), 1e-9));
+  }
+
+  // 9. water: two vessels joined by a hose, and blocks that float
+  {
+    const runWater = (yb1: number, rho: number): Record<string, number> => {
+      const S = new Sim();
+      S.quiet = true;
+      const mk = (id: string, type: Part['type'], y: number, slot: string | null, len: number): Part => ({ id, type, x: 0, y, a: 0, hx: 0, hy: 0, ha: 0, slot, len });
+      buildWater(S, [mk('coil', 'coil', yb1 + 0.22, 'rack', 0), ...(rho ? [mk('f', 'float', 0, 'tank', rho)] : [])]);
+      for (const b of S.world.bodies) b.sync();
+      for (let i = 0; i < 20 / DT; i++) S.step();
+      return S.probes;
+    };
+    const yb1 = 0.6;
+    const p = runWater(yb1, 0);
+    const level = (A1_0 + A2_0 + W1 * yb1 + W2 * YB2) / (W1 + W2);
+    out.push(check('communicating vessels: final level in the tank, m', p['level']!, level, 1e-6));
+    out.push(check('communicating vessels: the reservoir stands at the same height, m', p['s1']!, level, 1e-6));
+    const d0 = yb1 + A1_0 / W1 - (YB2 + A2_0 / W2);
+    out.push(check('Torricelli: time for the levels to meet, s', p['settled']! - p['open']!, (2 * Math.sqrt(d0)) / (CD * HOSE * Math.sqrt(2 * G) * (1 / W1 + 1 / W2)), 0.01));
+    out.push(check('Archimedes: draft of cork (240 kg/m³), m', runWater(yb1, 240)['draft']!, 0.24 * FH, 0.005));
+    out.push(check('Archimedes: draft of wood (700 kg/m³), m', runWater(yb1, 700)['draft']!, 0.7 * FH, 0.005));
+    out.push(check('Archimedes: iron stays on the bottom, top of the block, m', runWater(yb1, 7870)['top']!, YB2 + FH, 0.01));
+  }
+  return out;
+}
