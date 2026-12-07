@@ -19,6 +19,9 @@ canvas.style.cssText = 'display:block;width:100vw;height:100vh;touch-action:none
 // ---------- state ----------
 let levelIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(new URLSearchParams(location.search).get('level') ?? localStorage.getItem('gtf-a-level') ?? 0) || 0));
 const partsOf: Part[][] = LEVELS.map((l) => l.parts());
+// settings that stand in the machine from the start (a wiper, a spring's seat, a water mark): they never leave their place for the tray
+const HOME = new Map<Part, { slot: string; x: number; y: number }>();
+for (const ps of partsOf) for (const p of ps) if (p.slot && p.slot !== 'free') HOME.set(p, { slot: p.slot, x: p.x, y: p.y });
 try {
   const saved = JSON.parse(localStorage.getItem('gtf-a-parts') ?? '[]') as Part[][];
   partsOf.forEach((ps, i) => {
@@ -30,6 +33,8 @@ try {
 } catch {
   // a broken save is ignored
 }
+// a save from before this rule may hold such a setting in the tray: it goes back to where it stood
+for (const [p, h] of HOME) if (p.slot !== h.slot) Object.assign(p, h);
 function saveParts(): void {
   localStorage.setItem('gtf-a-parts', JSON.stringify(partsOf));
 }
@@ -527,11 +532,10 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   if (mode === 'run') {
     // touching a part while running goes back to building
+    // the view glides back to the stage, so this press only stops the run: a drag begun now would slide under the pointer
     if (pick(x, y)) reset();
-    else {
-      if (CHAIN || ONE) startPan();
-      return;
-    }
+    else if (CHAIN || ONE) startPan();
+    return;
   }
   const hit = pick(x, y);
   if (!hit) {
@@ -572,7 +576,7 @@ canvas.addEventListener('pointerdown', (e) => {
   } else {
     const onRail = !!def().slots.find((q) => q.id === p.slot)?.rail;
     drag = { part: p, kind: 'move', dx: onRail ? x - p.x : 0, dy: onRail ? y - p.y : 0 }; // a part on a rail is slid from where it stands
-    p.slot = null;
+    if (!HOME.has(p)) p.slot = null;
     if (!onRail) {
       p.x = x;
       p.y = y;
@@ -609,6 +613,13 @@ canvas.addEventListener('pointermove', (e) => {
     const r = def().coilRange ?? [0, 2];
     if (p.type === 'fulcrum') p.x = Math.max(r[0], Math.min(r[1], x - drag.dx));
     else p.y = Math.max(r[0], Math.min(r[1], y - drag.dy));
+  } else if (drag.kind === 'move' && HOME.has(p) && def().slots.find((s) => s.id === HOME.get(p)!.slot)?.rail) {
+    // a setting that stands in the machine only ever runs along its own rail, however far the pointer strays
+    const hs = def().slots.find((s) => s.id === HOME.get(p)!.slot)!;
+    const q = railSnap(hs, x - drag.dx, y - drag.dy);
+    p.x = q.x;
+    p.y = q.y;
+    p.slot = hs.id;
   } else if (drag.kind === 'move') {
     p.x = Math.max(0.05, Math.min((def().width ?? VW) - 0.05, x - drag.dx));
     p.y = Math.max(0.05, Math.min(VH - 0.05, y - drag.dy));
@@ -650,7 +661,7 @@ function drop(): void {
       p.y = p.hy;
       p.a = 0;
     }
-  } else if (!slides(p)) {
+  } else if (!slides(p) && !(HOME.has(p) && p.slot === HOME.get(p)!.slot)) {
     let best: string | null = null;
     let bd = 0.2;
     let bx = 0;
@@ -679,6 +690,7 @@ function drop(): void {
     localStorage.setItem('gtf-a-hinted', '1');
   }
   drag = null;
+  railOf = null;
   saveParts();
   rebuild();
 }
