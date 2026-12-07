@@ -215,7 +215,8 @@ export const N: Record<string, Nd> = {
   qc: {
     x: 1500, y: BY3, next: (it) => (it.rot === 0 ? 'wrap' : 'chute'),
     arrive: (it) => {
-      const bad = S.qc && it.likes < 3 && (it.jpeg >= 3 || Math.random() < 0.12);
+      // as the line stands at first (one JPEG pass, two reposts) a meme comes here at 3: most pass, some do not. One pass more and none does
+      const bad = S.qc && it.likes < 3 && Math.random() < (it.jpeg >= 4 ? 1 : it.jpeg === 3 ? 0.3 : 0.1);
       ev.qc = T.now; ev.qcOk = !bad;
       if (bad) { it.rot = 0.001; say(it, 'NO', '#ff4d4d'); snd(it, sfx.no); } else snd(it, sfx.yes);
       return 0.6;
